@@ -18,4 +18,7 @@ contextBridge.exposeInMainWorld('ponder', {
   reveal: async () => {},
   openExternal: (url) => ipcRenderer.invoke('ui:open', url),
   pathForFile: (f) => f.name,
+  language: async (code) => code,
+  translationMistake: async () => true,
+  reloadWindow: async () => false,
 });

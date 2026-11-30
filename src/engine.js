@@ -19,6 +19,7 @@
 
 import { sniff } from './sniff.js';
 import { markFor } from './mark.js';
+import { t, fill, failure } from './said.js';
 import {
   extractExif, readOrientation, setOrientation, setPixelSize, tiffPageInfo, finalizeJpeg, heifHasTransform, iccFromHeif,
 } from './exif.js';
@@ -101,14 +102,36 @@ export function isCameraRaw(bytes, name = '') {
 
 /* --- the words ---------------------------------------------------------- */
 
+/*
+ * What this file says to a person goes two ways, and the command line sees
+ * the English of both, byte for byte as before (CONTRACT.md section 12):
+ *
+ *   engineWords   sentences main and the page say (a skip, a name that is
+ *                 never free): they call useWords with their kit words, so
+ *                 the sentence comes out in the window's language. The command
+ *                 line never calls it, so it gets the English filled in.
+ *   MESSAGES      failures the worker meets, where there is no language: the
+ *                 error carries its sentence (said.js) and the page says it.
+ */
+let engineWords = {
+  t: (source, vars) => fill(source, vars),   // strings: passes on
+  tn: (n, one, other, vars = {}) => fill(n === 1 ? one : other, Object.assign({ n: String(n) }, vars)),
+};
+
+/** Hand over the words to say things in: { t, tn }, as Kit and kit/lang.cjs give them. */
+export function useWords(w) {
+  if (w && typeof w.t === 'function' && typeof w.tn === 'function') engineWords = { t: w.t, tn: w.tn };
+  return engineWords;
+}
+
 export const MESSAGES = {
-  unknown: 'Not an image file we recognize',
-  noHeif: 'No image found inside this HEIC file',
-  heifEmpty: 'HEIC reports a zero-sized image',
-  heifFailed: 'HEIC decode failed',
-  tiffNone: 'No image found inside this TIFF',
-  tiffEmpty: 'TIFF reports a zero-sized image',
-  rawDamaged: 'This RAW file is damaged or incomplete, so it was not converted',
+  unknown: t('Not an image file we recognize'),
+  noHeif: t('No image found inside this HEIC file'),
+  heifEmpty: t('HEIC reports a zero-sized image'),
+  heifFailed: t('HEIC decode failed'),
+  tiffNone: t('No image found inside this TIFF'),
+  tiffEmpty: t('TIFF reports a zero-sized image'),
+  rawDamaged: t('This RAW file is damaged or incomplete, so it was not converted'),
 };
 
 /** A failure with the file's name in front ("a.heic: not an image file we recognize"). */
@@ -121,16 +144,16 @@ export function labelled(label, message) {
 /** The first picture in a HEIC, as { width, height, data } RGBA. `lib` is libheif-js. */
 export async function decodeHeif(lib, bytes) {
   const images = new lib.HeifDecoder().decode(bytes);
-  if (!images || !images.length) throw new Error(MESSAGES.noHeif);
+  if (!images || !images.length) throw failure(MESSAGES.noHeif);
 
   const img = images[0];
   const width = img.get_width();
   const height = img.get_height();
-  if (!width || !height) throw new Error(MESSAGES.heifEmpty);
+  if (!width || !height) throw failure(MESSAGES.heifEmpty);
 
   const out = { width, height, data: new Uint8ClampedArray(width * height * 4) };
   await new Promise((resolve, reject) => {
-    img.display(out, (result) => (result ? resolve(result) : reject(new Error(MESSAGES.heifFailed))));
+    img.display(out, (result) => (result ? resolve(result) : reject(failure(MESSAGES.heifFailed))));
   });
   // Some builds hold native memory until told otherwise.
   try { img.free && img.free(); } catch { /* not fatal */ }
@@ -145,11 +168,11 @@ export async function decodeHeif(lib, bytes) {
  */
 export function decodeTiff(UTIF, bytes) {
   const ifds = UTIF.decode(bytes);
-  if (!ifds || !ifds.length) throw new Error(MESSAGES.tiffNone);
+  if (!ifds || !ifds.length) throw failure(MESSAGES.tiffNone);
   const page = ifds[0];
   UTIF.decodeImage(bytes, page, ifds);
   const rgba = UTIF.toRGBA8(page);
-  if (!page.width || !page.height) throw new Error(MESSAGES.tiffEmpty);
+  if (!page.width || !page.height) throw failure(MESSAGES.tiffEmpty);
   return {
     image: { data: new Uint8ClampedArray(rgba.buffer, rgba.byteOffset, rgba.length), width: page.width, height: page.height },
     ...tiffPageInfo(page),
@@ -281,7 +304,7 @@ export function pathRules(path, defaultPlatform = 'linux') {
     }
     // Refuse rather than fall back to the original name, which would overwrite
     // a file the user asked us to keep.
-    throw new Error('Too many files with this name already exist');
+    throw new Error(engineWords.t('Too many files with this name already exist'));
   }
 
   /**
@@ -422,10 +445,11 @@ const base = (path, sep = /[\\/]/) => String(path).split(sep).pop();
 
 /** Why a file was skipped, in the window's voice or the command line's. */
 export function skipText(plan, voice) {
-  if (plan.reason === 'earlier-output') return `looks like the conversion of ${base(plan.from)}, so it was left alone`;
+  if (plan.reason === 'earlier-output') return engineWords.t('looks like the conversion of {name}, so it was left alone', { name: base(plan.from) });
   const name = base(plan.path);
-  if (plan.reason === 'original') return voice === 'app' ? `saving ${name} here would replace the original` : 'it would replace the original';
-  return `${name} is already there`;
+  // The command line's own short voice is never in the window, so it is not one of its sentences.
+  if (plan.reason === 'original') return voice === 'app' ? engineWords.t('saving {name} here would replace the original', { name }) : 'it would replace the original';
+  return engineWords.t('{name} is already there', { name });
 }
 
 /** The name a skip goes by in --json (the planner calls a taken name "exists"). */

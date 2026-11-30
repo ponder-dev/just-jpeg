@@ -1,0 +1,123 @@
+{
+  "_about": {
+    "language": "German",
+    "machine": true,
+    "model": "claude-opus-5-5",
+    "date": "2026-11-24",
+    "run": 18,
+    "glossary": 2,
+    "note": "Machine translated, checked back by a second reading. Corrections welcome."
+  },
+  "(slower, bigger files)": "(langsamer, größere Dateien)",
+  "{hours}h {minutes}m": "{hours} Std. {minutes} Min.",
+  "{n} already {format}, copied as it is|{n} already {format}, copied as they are": {
+    "one": "{n} bereits {format}, unverändert kopiert",
+    "other": "{n} bereits {format}, unverändert kopiert"
+  },
+  "{n} could not be read|{n} could not be read": {
+    "one": "{n} konnte nicht gelesen werden",
+    "other": "{n} konnten nicht gelesen werden"
+  },
+  "{n} could not be saved|{n} could not be saved": {
+    "one": "{n} konnte nicht gespeichert werden",
+    "other": "{n} konnten nicht gespeichert werden"
+  },
+  "{n} photo · {size}|{n} photos · {size}": {
+    "one": "{n} Foto · {size}",
+    "other": "{n} Fotos · {size}"
+  },
+  "{n} photo converted|{n} photos converted": {
+    "one": "{n} Foto konvertiert",
+    "other": "{n} Fotos konvertiert"
+  },
+  "{n} skipped|{n} skipped": {
+    "one": "{n} übersprungen",
+    "other": "{n} übersprungen"
+  },
+  "{name} is already there": "{name} ist bereits vorhanden",
+  "{raw} (also tried TIFF: {tiff})": "{raw} (auch als TIFF versucht: {tiff})",
+  "{saved}. {hint}": "{saved}. {hint}",
+  "{size} of {format} in {time}": "{size} {format} in {time}",
+  "About {time} left": "Noch etwa {time}",
+  "Already {format}, copied as it is": "Bereits {format}, unverändert kopiert",
+  "Back to the default": "Zurück zum Standard",
+  "Best for photos. Keeps date, camera and location.": "Ideal für Fotos. Behält Datum, Kamera und Ort.",
+  "Best for photos. Keeps date, camera and location. See-through parts of PNG, WebP and TIFF files turn white.": "Ideal für Fotos. Behält Datum, Kamera und Ort. Transparente Bereiche in PNG-, WebP- und TIFF-Dateien werden weiß.",
+  "Change photos": "Andere Fotos auswählen",
+  "Choose a folder of photos": "Ordner mit Fotos auswählen",
+  "Choose folder": "Ordner auswählen",
+  "Choose photos": "Fotos auswählen",
+  "Choose photos or folders": "Fotos oder Ordner auswählen",
+  "Choose where to save": "Speicherort auswählen",
+  "Convert to": "Konvertieren in",
+  "Converting to {format}": "Wird in {format} konvertiert",
+  "Could not be converted": "Konnte nicht konvertiert werden",
+  "Couldn't be read. It is damaged, or not a photo.": "Konnte nicht gelesen werden. Die Datei ist beschädigt oder kein Foto.",
+  "Done. {counts}": "Fertig. {counts}",
+  "Drop photos or a folder to convert": "Fotos oder einen Ordner zum Konvertieren hier ablegen",
+  "Drop your photos or a folder here": "Fotos oder einen Ordner hier ablegen",
+  "Each one is saved beside its original.": "Jede Datei wird neben ihrem Original gespeichert.",
+  "Finishing the ones under way": "Laufende Konvertierungen werden abgeschlossen",
+  "HEIC decode failed": "HEIC-Dekodierung fehlgeschlagen",
+  "HEIC reports a zero-sized image": "HEIC meldet ein Bild der Größe null",
+  "HEIC, HEIF, DNG and camera RAW, plus JPEG, PNG, TIFF and WebP": "HEIC, HEIF, DNG und Kamera-RAW sowie JPEG, PNG, TIFF und WebP",
+  "Higher keeps more detail and makes bigger files.": "Höher bewahrt mehr Details und ergibt größere Dateien.",
+  "Highest quality, full colour detail": "Höchste Qualität, volle Farbdetails",
+  "If a file already exists": "Wenn eine Datei bereits existiert",
+  "In a new folder beside the original": "In einem neuen Ordner neben dem Original",
+  "Just JPEG cannot save next to these photos. Choose another folder to save to.": "Just JPEG kann nicht neben diesen Fotos speichern. Wählen Sie einen anderen Speicherordner.",
+  "Just JPEG cannot save to {folder}. Choose another folder to save to.": "Just JPEG kann nicht in {folder} speichern. Wählen Sie einen anderen Speicherordner.",
+  "Just JPEG converts photos. To make a video small enough to send, try Just Fits.": "Just JPEG konvertiert Fotos. Um ein Video klein genug zum Versenden zu machen, probieren Sie Just Fits.",
+  "Just JPEG on the web": "Just JPEG im Web",
+  "Keep both": "Beide behalten",
+  "Keep original size": "Originalgröße beibehalten",
+  "Keep photo details (date, camera, location)": "Fotodetails behalten (Datum, Kamera, Ort)",
+  "Keep the original file date": "Ursprüngliches Dateidatum beibehalten",
+  "Large, 4000px long edge": "Groß, 4000 px lange Seite",
+  "Looking for photos...": "Fotos werden gesucht...",
+  "looks like the conversion of {name}, so it was left alone": "sieht aus wie die konvertierte Fassung von {name} und wurde daher nicht verändert",
+  "Lossless and larger. Photo details are not carried over, so there is no quality to set.": "Verlustfrei und größer. Fotodetails werden nicht übernommen, daher gibt es keine Qualitätseinstellung.",
+  "Medium, 2000px long edge": "Mittel, 2000 px lange Seite",
+  "Next to each original": "Neben jedem Original",
+  "No image found inside this HEIC file": "In dieser HEIC-Datei wurde kein Bild gefunden",
+  "No image found inside this TIFF": "In dieser TIFF-Datei wurde kein Bild gefunden",
+  "No photos in there. Just JPEG looks for HEIC, HEIF, DNG and camera RAW, JPEG, PNG, TIFF and WebP files.": "Dort sind keine Fotos. Just JPEG sucht nach HEIC-, HEIF-, DNG-, Kamera-RAW-, JPEG-, PNG-, TIFF- und WebP-Dateien.",
+  "Not an image file we recognize": "Kein bekanntes Bildformat",
+  "Nothing converted. {counts}": "Nichts konvertiert. {counts}",
+  "RAW decoder returned no image": "RAW-Decoder hat kein Bild geliefert",
+  "Refusing to write over the original file": "Die Originaldatei wird nicht überschrieben",
+  "Replace it (only files Just JPEG made)": "Ersetzen (nur von Just JPEG erstellte Dateien)",
+  "Replaced the {n} photo from before. {estimate}|Replaced the {n} photos from before. {estimate}": {
+    "one": "{n} Foto von vorhin ersetzt. {estimate}",
+    "other": "{n} Fotos von vorhin ersetzt. {estimate}"
+  },
+  "Roughly {time}": "Etwa {time}",
+  "Save to": "Speichern in",
+  "Saved {n} file in {folders} beside the originals|Saved {n} files in {folders} beside the originals": {
+    "one": "{n} Datei gespeichert in: {folders} neben den Originalen",
+    "other": "{n} Dateien gespeichert in: {folders} neben den Originalen"
+  },
+  "Saved {n} file in {place}, {beside}|Saved {n} files in {place}, {beside}": {
+    "one": "{n} Datei gespeichert in: {place}, {beside}",
+    "other": "{n} Dateien gespeichert in: {place}, {beside}"
+  },
+  "Saved next to the originals": "Neben den Originalen gespeichert",
+  "Saved next to the originals in {folder}": "Neben den Originalen in {folder} gespeichert",
+  "Saved to {folder}": "In {folder} gespeichert",
+  "saving {name} here would replace the original": "{name} hier zu speichern würde das Original ersetzen",
+  "Shrinking makes files much smaller for email and the web.": "Verkleinern macht Dateien für E-Mail und Web deutlich kleiner.",
+  "Skip it": "Überspringen",
+  "Skipped: {reason}": "Übersprungen: {reason}",
+  "Small, 1200px long edge": "Klein, 1200 px lange Seite",
+  "Stopped. {counts}": "Abgebrochen. {counts}",
+  "The photos could not be converted: {reason}": "Die Fotos konnten nicht konvertiert werden: {reason}",
+  "The RAW decoder did not answer in {seconds} seconds, so it was stopped. The file may be damaged": "Der RAW-Decoder hat nach {seconds} Sekunden nicht geantwortet und wurde daher beendet. Die Datei ist möglicherweise beschädigt",
+  "This RAW file is damaged or incomplete, so it was not converted": "Diese RAW-Datei ist beschädigt oder unvollständig und wurde daher nicht konvertiert",
+  "TIFF reports a zero-sized image": "TIFF meldet ein Bild der Größe null",
+  "To convert the skipped ones too, choose \"{choice}\" under \"{setting}\", or another folder to save to.": "Um auch die übersprungenen zu konvertieren, wählen Sie „{choice}“ unter „{setting}“ oder einen anderen Speicherordner.",
+  "Too many files with this name already exist": "Es gibt bereits zu viele Dateien mit diesem Namen",
+  "Turns photos from any camera into JPEG.": "Wandelt Fotos von jeder Kamera in JPEG um.",
+  "Wait for this run to finish first.": "Warten Sie, bis dieser Durchgang abgeschlossen ist.",
+  "Worker crashed": "Hintergrundprozess abgestürzt",
+  "Your chosen folder is used, with the folder's own subfolders inside it.": "Der gewählte Ordner wird verwendet, samt seinen eigenen Unterordnern."
+}

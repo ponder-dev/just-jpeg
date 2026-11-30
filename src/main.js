@@ -7,11 +7,20 @@ import fsSync from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { isOurs } from './paths.js';
-import { createBatchPlanner, extensionsFor, pathRules, tempPath } from './engine.js';
+import { createBatchPlanner, extensionsFor, pathRules, tempPath, useWords } from './engine.js';
 import * as kit from './kit/scan.cjs';
 // The frame: a dark title bar of the app's own on Windows and Linux, the traffic lights on a Mac.
 import { frame, dress } from './kit/window.cjs';
 import { showWhenReady } from './show.js';
+// The window's language on this side too: pickers, the menu, the
+// licences window and every message sent to the window say the same language
+// as the page. The window tells it the language as it starts; until then it
+// is English.
+import { language } from './kit/lang.cjs';
+// A Linux AppImage asks once to be in the applications menu.
+import { offerMenuEntry } from './kit/desktop.cjs';
+import { family } from './kit/family.cjs';
+import strings from './renderer/strings.js';
 
 // This file is always bundled to CommonJS, so __dirname is the app directory.
 const APP_DIR = __dirname;
@@ -28,6 +37,29 @@ const APP_VERSION = (() => {
 // on disk to find out it was a .txt.
 const SCANNED = new Set(extensionsFor('app'));
 const { isSameFile } = pathRules(path, process.platform);
+
+// The menu is built before the window says its language, so it is built again
+// once it has: kit:language goes through here on its way to the kit.
+const languageIpc = {
+  handle: (channel, handler) => ipcMain.handle(channel, async (...args) => {
+    const answer = await handler(...args);
+    if (channel === 'kit:language' && app.isReady()) buildMenu();
+    return answer;
+  }),
+};
+const words = language({
+  ipcMain: languageIpc,
+  shell,
+  strings,
+  issues: 'https://github.com/ponder-dev/just-jpeg/issues',
+  tool: 'Just JPEG',
+});
+// The engine says a skip and a name that is never free through the same
+// words, so what it gives main arrives translated (the command line never
+// hands words over, and stays English).
+useWords(words);
+// "Try Just Fits": a sibling's page on ponderdev.com, by id only.
+family({ ipcMain, shell });
 
 let mainWindow = null;
 
@@ -76,6 +108,11 @@ function createWindow() {
   showWhenReady(mainWindow);
   dress(mainWindow);
   mainWindow.loadFile(path.join(APP_DIR, 'renderer', 'index.html'));
+  // After the page has told main its language, so the question is in it.
+  const win = mainWindow;
+  win.webContents.once('did-finish-load', () => {
+    setTimeout(() => { offerMenuEntry({ app, dialog, win, words }).catch(() => {}); }, 1500);
+  });
 
   // Open external links in the real browser, never in the app.
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
@@ -96,7 +133,7 @@ function openLicenses() {
   licenseWindow = new BrowserWindow({
     width: 760,
     height: 680,
-    title: 'Licences and credits',
+    title: words.t('Licences and credits'),
     ...frame(),
     parent: mainWindow || undefined,
     webPreferences: { contextIsolation: true, nodeIntegration: false },
@@ -118,9 +155,9 @@ function buildMenu() {
     {
       role: 'help',
       submenu: [
-        { label: 'Licences and credits', click: openLicenses },
+        { label: words.t('Licences and credits'), click: openLicenses },
         { type: 'separator' },
-        { label: 'Just JPEG on the web', click: () => shell.openExternal('https://ponderdev.com/justjpeg') },
+        { label: words.t('Just JPEG on the web'), click: () => shell.openExternal('https://ponderdev.com/justjpeg') },
       ],
     },
   ];
@@ -168,7 +205,7 @@ ipcMain.handle('app:info', () => ({
 
 ipcMain.handle('dialog:pickInput', async () => {
   const result = await dialog.showOpenDialog(mainWindow, {
-    title: process.platform === 'darwin' ? 'Choose photos or folders' : 'Choose photos',
+    title: process.platform === 'darwin' ? words.t('Choose photos or folders') : words.t('Choose photos'),
     defaultPath: lastOpenDir || app.getPath('documents'),
     // On Windows and Linux one Open window cannot pick files and folders at
     // once: asked for both, it shows a folder picker, and single files can't
@@ -186,7 +223,7 @@ ipcMain.handle('dialog:pickInput', async () => {
 // Folders alone, for Windows and Linux, where pickInput cannot offer them.
 ipcMain.handle('dialog:pickFolder', async () => {
   const result = await dialog.showOpenDialog(mainWindow, {
-    title: 'Choose a folder of photos',
+    title: words.t('Choose a folder of photos'),
     defaultPath: lastOpenDir || app.getPath('documents'),
     properties: ['openDirectory', 'multiSelections'],
   });
@@ -197,7 +234,7 @@ ipcMain.handle('dialog:pickFolder', async () => {
 
 ipcMain.handle('dialog:pickOutput', async () => {
   const result = await dialog.showOpenDialog(mainWindow, {
-    title: 'Choose where to save',
+    title: words.t('Choose where to save'),
     defaultPath: lastOpenDir || app.getPath('documents'),
     properties: ['openDirectory', 'createDirectory'],
   });
@@ -258,7 +295,7 @@ ipcMain.handle('fs:write', async (_e, { targetPath, bytes, sourcePath, keepDate,
   // enforce at the point of writing too. Nothing should be able to reach this
   // handler with a target that would destroy the source.
   if (isSameFile(targetPath, sourcePath)) {
-    throw new Error('Refusing to write over the original file');
+    throw new Error(words.t('Refusing to write over the original file'));
   }
 
   await fs.mkdir(path.dirname(targetPath), { recursive: true });
@@ -288,7 +325,7 @@ ipcMain.handle('fs:write', async (_e, { targetPath, bytes, sourcePath, keepDate,
 // A photo that needs no conversion, copied into a results folder as it is.
 ipcMain.handle('fs:copy', async (_e, { targetPath, sourcePath, keepDate, folder }) => {
   if (isSameFile(targetPath, sourcePath)) {
-    throw new Error('Refusing to write over the original file');
+    throw new Error(words.t('Refusing to write over the original file'));
   }
   await fs.mkdir(path.dirname(targetPath), { recursive: true });
   const unique = `${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;

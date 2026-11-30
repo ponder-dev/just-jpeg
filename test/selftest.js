@@ -43,7 +43,7 @@ async function testOrientations() {
     }
   }
   // The canvas and the command line's raw buffers must come out the same size:
-  // both take it from the engine (tools-72), and this proves the canvas does.
+  // both take it from the engine, and this proves the canvas does.
   const big = await createImageBitmap(new ImageData(new Uint8ClampedArray(300 * 200 * 4), 300, 200));
   for (const [orientation, maxDim] of [[1, 0], [6, 0], [1, 100], [8, 90], [3, 1000], [5, 7]]) {
     const want = fitSize(300, 200, orientation, maxDim);

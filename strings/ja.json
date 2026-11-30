@@ -1,0 +1,114 @@
+{
+  "_about": {
+    "language": "Japanese",
+    "machine": true,
+    "model": "claude-opus-5-5",
+    "date": "2026-11-24",
+    "run": 18,
+    "glossary": 2,
+    "note": "Machine translated, checked back by a second reading. Corrections welcome."
+  },
+  "(slower, bigger files)": "（処理は遅く、ファイルは大きくなります）",
+  "{hours}h {minutes}m": "{hours}時間{minutes}分",
+  "{n} already {format}, copied as it is|{n} already {format}, copied as they are": {
+    "other": "{n}枚はすでに{format}のため、そのままコピーしました"
+  },
+  "{n} could not be read|{n} could not be read": {
+    "other": "{n}枚を読み込めませんでした"
+  },
+  "{n} could not be saved|{n} could not be saved": {
+    "other": "{n}枚を保存できませんでした"
+  },
+  "{n} photo · {size}|{n} photos · {size}": {
+    "other": "写真{n}枚・{size}"
+  },
+  "{n} photo converted|{n} photos converted": {
+    "other": "写真{n}枚を変換しました"
+  },
+  "{n} skipped|{n} skipped": {
+    "other": "{n}枚をスキップしました"
+  },
+  "{name} is already there": "{name}がすでにあります",
+  "{raw} (also tried TIFF: {tiff})": "{raw}（TIFFとしても試しました：{tiff}）",
+  "{saved}. {hint}": "{saved}。{hint}",
+  "{size} of {format} in {time}": "{time}で{size}の{format}を作成",
+  "About {time} left": "残り約{time}",
+  "Already {format}, copied as it is": "すでに{format}のため、そのままコピーしました",
+  "Back to the default": "初期設定に戻す",
+  "Best for photos. Keeps date, camera and location.": "写真に最適です。日付、カメラ、位置情報を保持します。",
+  "Best for photos. Keeps date, camera and location. See-through parts of PNG, WebP and TIFF files turn white.": "写真に最適です。日付、カメラ、位置情報を保持します。PNG、WebP、TIFFファイルの透明な部分は白になります。",
+  "Change photos": "写真を変更",
+  "Choose a folder of photos": "写真のフォルダを選択",
+  "Choose folder": "フォルダを選択",
+  "Choose photos": "写真を選択",
+  "Choose photos or folders": "写真またはフォルダを選択",
+  "Choose where to save": "保存先を選択",
+  "Convert to": "変換後の形式",
+  "Converting to {format}": "{format}に変換中",
+  "Could not be converted": "変換できませんでした",
+  "Couldn't be read. It is damaged, or not a photo.": "読み込めませんでした。ファイルが壊れているか、写真ではありません。",
+  "Done. {counts}": "完了。{counts}",
+  "Drop photos or a folder to convert": "変換する写真またはフォルダをドロップ",
+  "Drop your photos or a folder here": "ここに写真またはフォルダをドロップしてください",
+  "Each one is saved beside its original.": "それぞれ元のファイルの横に保存されます。",
+  "Finishing the ones under way": "処理中のものを仕上げています",
+  "HEIC decode failed": "HEICのデコードに失敗しました",
+  "HEIC reports a zero-sized image": "HEICの画像サイズがゼロです",
+  "HEIC, HEIF, DNG and camera RAW, plus JPEG, PNG, TIFF and WebP": "HEIC、HEIF、DNG、カメラのRAW、およびJPEG、PNG、TIFF、WebP",
+  "Higher keeps more detail and makes bigger files.": "高いほど細部が残り、ファイルは大きくなります。",
+  "Highest quality, full colour detail": "最高画質、色の情報をすべて保持",
+  "If a file already exists": "同じ名前のファイルがある場合",
+  "In a new folder beside the original": "元のファイルの横の新しいフォルダ",
+  "Just JPEG cannot save next to these photos. Choose another folder to save to.": "Just JPEGはこれらの写真の横に保存できません。別の保存先フォルダを選んでください。",
+  "Just JPEG cannot save to {folder}. Choose another folder to save to.": "Just JPEGは{folder}に保存できません。別の保存先フォルダを選んでください。",
+  "Just JPEG converts photos. To make a video small enough to send, try Just Fits.": "Just JPEGは写真を変換するアプリです。動画を送れるサイズまで小さくするなら、Just Fitsをお試しください。",
+  "Just JPEG on the web": "Just JPEGのウェブサイト",
+  "Keep both": "両方残す",
+  "Keep original size": "元のサイズのまま",
+  "Keep photo details (date, camera, location)": "写真の情報を保持（日付、カメラ、位置情報）",
+  "Keep the original file date": "元のファイルの日付を保持",
+  "Large, 4000px long edge": "大（長辺4000px）",
+  "Looking for photos...": "写真を探しています…",
+  "looks like the conversion of {name}, so it was left alone": "{name}を変換したファイルのようなので、そのままにしました",
+  "Lossless and larger. Photo details are not carried over, so there is no quality to set.": "可逆圧縮でサイズは大きめです。写真の情報は引き継がれないため、画質の設定はありません。",
+  "Medium, 2000px long edge": "中（長辺2000px）",
+  "Next to each original": "元のファイルの横",
+  "No image found inside this HEIC file": "このHEICファイルに画像が見つかりません",
+  "No image found inside this TIFF": "このTIFFに画像が見つかりません",
+  "No photos in there. Just JPEG looks for HEIC, HEIF, DNG and camera RAW, JPEG, PNG, TIFF and WebP files.": "写真が見つかりません。Just JPEGはHEIC、HEIF、DNG、カメラのRAW、JPEG、PNG、TIFF、WebPのファイルを探します。",
+  "Not an image file we recognize": "認識できない画像ファイルです",
+  "Nothing converted. {counts}": "何も変換されませんでした。{counts}",
+  "RAW decoder returned no image": "RAWデコーダーが画像を返しませんでした",
+  "Refusing to write over the original file": "元のファイルは上書きしません",
+  "Replace it (only files Just JPEG made)": "置き換える（Just JPEGが作ったファイルのみ）",
+  "Replaced the {n} photo from before. {estimate}|Replaced the {n} photos from before. {estimate}": {
+    "other": "以前の写真{n}枚を置き換えました。{estimate}"
+  },
+  "Roughly {time}": "約{time}",
+  "Save to": "保存先",
+  "Saved {n} file in {folders} beside the originals|Saved {n} files in {folders} beside the originals": {
+    "other": "元のファイルの横に作った{folders}に{n}件のファイルを保存しました"
+  },
+  "Saved {n} file in {place}, {beside}|Saved {n} files in {place}, {beside}": {
+    "other": "{n}件のファイルを{place}に保存し、{beside}保存しました"
+  },
+  "Saved next to the originals": "元のファイルの横に保存しました",
+  "Saved next to the originals in {folder}": "{folder}内の元のファイルの横に保存しました",
+  "Saved to {folder}": "{folder}に保存しました",
+  "saving {name} here would replace the original": "ここに{name}を保存すると元のファイルが置き換わってしまいます",
+  "Shrinking makes files much smaller for email and the web.": "縮小すると、メールやウェブ向けにファイルがかなり小さくなります。",
+  "Skip it": "スキップ",
+  "Skipped: {reason}": "スキップ：{reason}",
+  "Small, 1200px long edge": "小（長辺1200px）",
+  "Stopped. {counts}": "停止しました。{counts}",
+  "The photos could not be converted: {reason}": "写真を変換できませんでした：{reason}",
+  "The RAW decoder did not answer in {seconds} seconds, so it was stopped. The file may be damaged": "RAWデコーダーが{seconds}秒以内に応答しなかったため、停止しました。ファイルが壊れている可能性があります",
+  "This RAW file is damaged or incomplete, so it was not converted": "このRAWファイルは壊れているか不完全なため、変換しませんでした",
+  "TIFF reports a zero-sized image": "TIFFの画像サイズがゼロです",
+  "To convert the skipped ones too, choose \"{choice}\" under \"{setting}\", or another folder to save to.": "スキップしたファイルも変換するには、「{setting}」で「{choice}」を選ぶか、別の保存先フォルダを選んでください。",
+  "Too many files with this name already exist": "この名前のファイルがすでに多すぎます",
+  "Turns photos from any camera into JPEG.": "どのカメラの写真もJPEGに変換します。",
+  "Wait for this run to finish first.": "この処理が終わるまでお待ちください。",
+  "Worker crashed": "処理が異常終了しました",
+  "Your chosen folder is used, with the folder's own subfolders inside it.": "選んだフォルダに、元のフォルダ内のサブフォルダ構成のまま保存されます。"
+}

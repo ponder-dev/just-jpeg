@@ -1,4 +1,4 @@
-// The one engine the window and the command line both run (tools-72).
+// The one engine the window and the command line both run.
 //
 //   node test/engine.test.mjs
 //

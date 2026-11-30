@@ -6,6 +6,11 @@ anywhere.
 
 **[Download it from ponderdev.com](https://ponderdev.com/justjpeg)**
 
+Pictures and short clips of it, the newest set for each release, are in its
+press kit on ponderdev.com:
+[press-kit/justjpeg/manifest.json](https://ponderdev.com/press-kit/justjpeg/manifest.json)
+lists every one with its address.
+
 **GPL-3.0-or-later licensed.** Read it, change it, fork it, run it, build on it. You do
 not need permission and there is nobody to ask. The one condition is that if
 you pass it on, modified or not, it goes with its source under the same
@@ -60,6 +65,10 @@ npm install -g @ponderdev/justjpeg
 justjpeg photos/ --size 2000
 cat IMG_0123.heic | justjpeg > IMG_0123.jpg
 ```
+
+Installing or upgrading over Just JPEG 1.1.0 or earlier, which installed from
+GitHub under the plain name `justjpeg`, uninstall that one first with
+`npm uninstall -g justjpeg`, or npm stops with EEXIST on the `justjpeg` command.
 
 Reads HEIC, HEIF, JPEG, PNG, TIFF and WEBP; writes JPEG (default) or PNG. Folders
 recurse, metadata rides across with orientation baked upright, `--strip`
@@ -141,10 +150,13 @@ The package carries an agent skill, `agents/skills/justjpeg/SKILL.md`, that
 tells an AI assistant when to reach for Just JPEG and how to drive it. Installing
 the command line with `npm install -g` links it in for the assistants set up on
 the machine: into Claude Code's skills folder (`~/.claude/skills/justjpeg`, or
-under `$CLAUDE_CONFIG_DIR`), and into `~/.agents/skills/justjpeg`, the shared
-folder that Codex, Gemini CLI, Copilot, Cursor, OpenCode, Amp and Goose read.
-If one of those assistants is set up but `~/.agents` is not there yet, the
-install makes `~/.agents/skills` for the link. Updating the package updates the
+under `$CLAUDE_CONFIG_DIR`) when that folder exists, and into
+`~/.agents/skills/justjpeg`, the shared folder that Codex, Gemini CLI, Copilot,
+Cursor, OpenCode, Amp and Goose read, only when `~/.agents` is there or one of
+those assistants has its own folder (`~/.codex`, `~/.gemini`, `~/.copilot`,
+`~/.cursor`, or `opencode`, `amp` or `goose` under `~/.config`). In that case
+the install makes `~/.agents/skills` for the link if it is missing; with Claude
+Code alone, only the Claude link is made. Updating the package updates the
 skill with it. It never replaces a folder, or a link of your own (even one
 pointing at a folder that has moved); the one link it does replace is the one an
 earlier install of this tool left. `npm install -g --ignore-scripts` skips it all.
@@ -319,7 +331,7 @@ The two versions share your settings. A newer version's settings are kept when t
 
 ## Licence
 
-Built with kit 1.0.0, the parts every Just tool shares (the start screen, the
+Built with kit 1.1.0, the parts every Just tool shares (the start screen, the
 run, the footer, the folder intake), from PonderDev's tools workshop. The app's
 licences page and `justjpeg --describe` (`"kit"`) say the same.
 

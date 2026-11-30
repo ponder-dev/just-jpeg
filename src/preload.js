@@ -29,6 +29,16 @@ contextBridge.exposeInMainWorld('ponder', {
   reveal: (target) => ipcRenderer.invoke('shell:reveal', target),
   openExternal: (url) => ipcRenderer.invoke('shell:openExternal', url),
 
+  // The window's language (the kit's, kit/lang.cjs): telling main which one
+  // the page is in, so its pickers, menu and messages follow, and opening the
+  // tool's own issue page for a wrong translation. Neither takes a URL: main
+  // builds the one address it opens.
+  language: (code) => ipcRenderer.invoke('kit:language', code),
+  translationMistake: (code) => ipcRenderer.invoke('kit:translation-mistake', code),
+  reloadWindow: () => ipcRenderer.invoke('kit:reload'),
+  // A sibling tool's page, by its id only: main opens ponderdev.com/<id> for a family id, nothing else.
+  openSibling: (id) => ipcRenderer.invoke('kit:open-sibling', id),
+
   // Electron dropped File.path, so dragged files resolve to real paths here.
   pathForFile: (file) => {
     try { return webUtils.getPathForFile(file); } catch { return null; }

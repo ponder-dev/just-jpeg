@@ -1,3 +1,4 @@
+process.env.KIT_NO_EXTERNAL = '1';   // never the person's real browser: the kit's guard records every external open instead
 // Runs the real conversion worker inside real Electron against the fixtures,
 // then prints a pass/fail table. This is the check that matters, because the
 // worker depends on WASM and OffscreenCanvas, neither of which exist in plain
@@ -6,6 +7,7 @@
 //   npx electron test/selftest.cjs
 
 const { app, BrowserWindow, ipcMain } = require('electron');
+{ const { shell } = require('electron'); const kitGuard = async (url) => { process.stderr.write(`test: not opening ${url}\n`); }; kitGuard.kitGuard = true; shell.openExternal = kitGuard; }
 const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');

@@ -1,0 +1,696 @@
+{
+  "(slower, bigger files)": {
+    "where": [
+      "src/renderer/index.html:81"
+    ],
+    "context": [
+      "<span><span data-t>Highest quality, full colour detail</span> <span class=\"muted\" data-t>(slower, bigger files)</span></span>"
+    ]
+  },
+  "{hours}h {minutes}m": {
+    "where": [
+      "src/renderer/app.js:71"
+    ],
+    "context": [
+      "return t('{hours}h {minutes}m', { hours: h, minutes: m % 60 });"
+    ]
+  },
+  "{n} already {format}, copied as it is|{n} already {format}, copied as they are": {
+    "where": [
+      "src/renderer/app.js:533"
+    ],
+    "context": [
+      "if (results.copied) bits.push(tn(results.copied, '{n} already {format}, copied as it is', '{n} already {format}, copied as they are', { format: formatName(settings.format) }));"
+    ]
+  },
+  "{n} could not be read|{n} could not be read": {
+    "where": [
+      "src/renderer/app.js:534"
+    ],
+    "context": [
+      "if (results.unreadable) bits.push(tn(results.unreadable, '{n} could not be read', '{n} could not be read'));"
+    ]
+  },
+  "{n} could not be saved|{n} could not be saved": {
+    "where": [
+      "src/renderer/app.js:535"
+    ],
+    "context": [
+      "if (results.unsaved) bits.push(tn(results.unsaved, '{n} could not be saved', '{n} could not be saved'));"
+    ]
+  },
+  "{n} photo · {size}|{n} photos · {size}": {
+    "where": [
+      "src/renderer/app.js:163"
+    ],
+    "context": [
+      "start.landed({ name, facts: tn(n, '{n} photo · {size}', '{n} photos · {size}', { size: formatBytes(total) }) });"
+    ]
+  },
+  "{n} photo converted|{n} photos converted": {
+    "where": [
+      "src/renderer/app.js:532"
+    ],
+    "context": [
+      "if (results.converted || results.stopped || !results.copied) bits.push(tn(results.converted, '{n} photo converted', '{n} photos converted'));"
+    ]
+  },
+  "{n} skipped|{n} skipped": {
+    "where": [
+      "src/renderer/app.js:536"
+    ],
+    "context": [
+      "if (results.skipped) bits.push(tn(results.skipped, '{n} skipped', '{n} skipped'));"
+    ]
+  },
+  "{name} is already there": {
+    "where": [
+      "src/engine.js:452"
+    ],
+    "context": [
+      "return engineWords.t('{name} is already there', { name });"
+    ]
+  },
+  "{raw} (also tried TIFF: {tiff})": {
+    "where": [
+      "src/renderer/convert.worker.js:125"
+    ],
+    "context": [
+      "throw failure(t('{raw} (also tried TIFF: {tiff})'), { raw: saidOf(rawError), tiff: saidOf(tiffError) });"
+    ]
+  },
+  "{saved}. {hint}": {
+    "where": [
+      "src/renderer/app.js:546"
+    ],
+    "context": [
+      "where = where ? t('{saved}. {hint}', { saved: where, hint }) : hint;"
+    ]
+  },
+  "{size} of {format} in {time}": {
+    "where": [
+      "src/renderer/app.js:553"
+    ],
+    "context": [
+      "? t('{size} of {format} in {time}', { size: formatBytes(results.bytesOut), format: formatName(settings.format), time: formatDuration(elapsed) })"
+    ]
+  },
+  "About {time} left": {
+    "where": [
+      "src/renderer/app.js:363"
+    ],
+    "context": [
+      "if (finished > 3 && rate > 0) left = t('About {time} left', { time: formatDuration((total - finished) / rate) });"
+    ]
+  },
+  "Already {format}, copied as it is": {
+    "where": [
+      "src/renderer/app.js:449"
+    ],
+    "context": [
+      "marks[index] = r.copied ? { state: 'done', note: t('Already {format}, copied as it is', { format: formatName(settings.format) }) } : { state: 'done' };"
+    ]
+  },
+  "Back to the default": {
+    "where": [
+      "src/renderer/index.html:52"
+    ],
+    "context": [
+      "<button type=\"button\" id=\"btn-output-clear\" class=\"linky\" hidden data-t>Back to the default</button>"
+    ]
+  },
+  "Best for photos. Keeps date, camera and location.": {
+    "where": [
+      "src/renderer/app.js:270"
+    ],
+    "context": [
+      ": t('Best for photos. Keeps date, camera and location.');"
+    ]
+  },
+  "Best for photos. Keeps date, camera and location. See-through parts of PNG, WebP and TIFF files turn white.": {
+    "where": [
+      "src/renderer/app.js:269"
+    ],
+    "context": [
+      "? t('Best for photos. Keeps date, camera and location. See-through parts of PNG, WebP and TIFF files turn white.')"
+    ]
+  },
+  "Change photos": {
+    "where": [
+      "src/renderer/app.js:624"
+    ],
+    "context": [
+      "changeLabel: t('Change photos'),"
+    ]
+  },
+  "Choose a folder of photos": {
+    "where": [
+      "src/main.js:226"
+    ],
+    "context": [
+      "title: words.t('Choose a folder of photos'),"
+    ]
+  },
+  "Choose folder": {
+    "where": [
+      "src/renderer/index.html:50"
+    ],
+    "context": [
+      "<button type=\"button\" id=\"btn-output\" class=\"btn btn-ghost\" data-t>Choose folder</button>"
+    ]
+  },
+  "Choose photos": {
+    "where": [
+      "src/main.js:208",
+      "src/renderer/app.js:100"
+    ],
+    "context": [
+      "title: process.platform === 'darwin' ? words.t('Choose photos or folders') : words.t('Choose photos'),",
+      "const CHOOSE_LABEL = window.ponder.folderButton ? t('Choose photos') : t('Choose photos or folders');"
+    ]
+  },
+  "Choose photos or folders": {
+    "where": [
+      "src/main.js:208",
+      "src/renderer/app.js:100"
+    ],
+    "context": [
+      "title: process.platform === 'darwin' ? words.t('Choose photos or folders') : words.t('Choose photos'),",
+      "const CHOOSE_LABEL = window.ponder.folderButton ? t('Choose photos') : t('Choose photos or folders');"
+    ]
+  },
+  "Choose where to save": {
+    "where": [
+      "src/main.js:237"
+    ],
+    "context": [
+      "title: words.t('Choose where to save'),"
+    ]
+  },
+  "Convert to": {
+    "where": [
+      "src/renderer/index.html:25"
+    ],
+    "context": [
+      "<div class=\"k-label\" id=\"label-format\" data-t>Convert to</div>"
+    ]
+  },
+  "Converting to {format}": {
+    "where": [
+      "src/renderer/app.js:315"
+    ],
+    "context": [
+      "const what = t('Converting to {format}', { format: formatName(settings.format) });"
+    ]
+  },
+  "Could not be converted": {
+    "where": [
+      "src/renderer/app.js:454"
+    ],
+    "context": [
+      "marks[index] = { state: 'failed', note: err.message || t('Could not be converted') };"
+    ]
+  },
+  "Couldn't be read. It is damaged, or not a photo.": {
+    "where": [
+      "src/renderer/app.js:374"
+    ],
+    "context": [
+      "if (plan.unreadable) throw failure(t(\"Couldn't be read. It is damaged, or not a photo.\"), 'read');"
+    ]
+  },
+  "Done. {counts}": {
+    "where": [
+      "src/renderer/app.js:539"
+    ],
+    "context": [
+      ": saved ? t('Done. {counts}', { counts })"
+    ]
+  },
+  "Drop photos or a folder to convert": {
+    "where": [
+      "src/renderer/app.js:583"
+    ],
+    "context": [
+      "const SAY_DROP = t('Drop photos or a folder to convert');"
+    ]
+  },
+  "Drop your photos or a folder here": {
+    "where": [
+      "src/renderer/app.js:621"
+    ],
+    "context": [
+      "say: t('Drop your photos or a folder here'),"
+    ]
+  },
+  "Each one is saved beside its original.": {
+    "where": [
+      "src/renderer/app.js:208"
+    ],
+    "context": [
+      "? t('Each one is saved beside its original.')"
+    ]
+  },
+  "Finishing the ones under way": {
+    "where": [
+      "src/renderer/app.js:344"
+    ],
+    "context": [
+      "what: state.cancelled ? t('Finishing the ones under way') : what,"
+    ]
+  },
+  "HEIC decode failed": {
+    "where": [
+      "src/engine.js:131"
+    ],
+    "context": [
+      "heifFailed: t('HEIC decode failed'),"
+    ]
+  },
+  "HEIC reports a zero-sized image": {
+    "where": [
+      "src/engine.js:130"
+    ],
+    "context": [
+      "heifEmpty: t('HEIC reports a zero-sized image'),"
+    ]
+  },
+  "HEIC, HEIF, DNG and camera RAW, plus JPEG, PNG, TIFF and WebP": {
+    "where": [
+      "src/renderer/app.js:625"
+    ],
+    "context": [
+      "takes: t('HEIC, HEIF, DNG and camera RAW, plus JPEG, PNG, TIFF and WebP'),"
+    ]
+  },
+  "Higher keeps more detail and makes bigger files.": {
+    "where": [
+      "src/renderer/index.html:33"
+    ],
+    "context": [
+      "<p class=\"hint\" data-t>Higher keeps more detail and makes bigger files.</p>"
+    ]
+  },
+  "Highest quality, full colour detail": {
+    "where": [
+      "src/renderer/index.html:81"
+    ],
+    "context": [
+      "<span><span data-t>Highest quality, full colour detail</span> <span class=\"muted\" data-t>(slower, bigger files)</span></span>"
+    ]
+  },
+  "If a file already exists": {
+    "where": [
+      "src/renderer/app.js:545",
+      "src/renderer/index.html:62"
+    ],
+    "context": [
+      "const hint = t('To convert the skipped ones too, choose \"{choice}\" under \"{setting}\", or another folder to save to.', { choice: t('Keep both'), setting: t('If a file already exists') });",
+      "<label for=\"existing\" data-t>If a file already exists</label>"
+    ]
+  },
+  "In a new folder beside the original": {
+    "where": [
+      "src/renderer/app.js:203"
+    ],
+    "context": [
+      "setOutputLabel(chosen ? state.outputDir : beside ? t('Next to each original') : t('In a new folder beside the original'));"
+    ]
+  },
+  "Just JPEG cannot save next to these photos. Choose another folder to save to.": {
+    "where": [
+      "src/renderer/app.js:525"
+    ],
+    "context": [
+      ": t('Just JPEG cannot save next to these photos. Choose another folder to save to.'));"
+    ]
+  },
+  "Just JPEG cannot save to {folder}. Choose another folder to save to.": {
+    "where": [
+      "src/renderer/app.js:524"
+    ],
+    "context": [
+      "? t('Just JPEG cannot save to {folder}. Choose another folder to save to.', { folder: into })"
+    ]
+  },
+  "Just JPEG converts photos. To make a video small enough to send, try Just Fits.": {
+    "where": [
+      "src/renderer/app.js:124"
+    ],
+    "context": [
+      "familyHint.show('justfits', t('Just JPEG converts photos. To make a video small enough to send, try Just Fits.'));"
+    ]
+  },
+  "Just JPEG on the web": {
+    "where": [
+      "src/main.js:160"
+    ],
+    "context": [
+      "{ label: words.t('Just JPEG on the web'), click: () => shell.openExternal('https://ponderdev.com/justjpeg') },"
+    ]
+  },
+  "Keep both": {
+    "where": [
+      "src/renderer/app.js:545",
+      "src/renderer/index.html:65"
+    ],
+    "context": [
+      "const hint = t('To convert the skipped ones too, choose \"{choice}\" under \"{setting}\", or another folder to save to.', { choice: t('Keep both'), setting: t('If a file already exists') });",
+      "<option value=\"rename\" data-t>Keep both</option>"
+    ]
+  },
+  "Keep original size": {
+    "where": [
+      "src/renderer/index.html:39"
+    ],
+    "context": [
+      "<option value=\"0\" data-t>Keep original size</option>"
+    ]
+  },
+  "Keep photo details (date, camera, location)": {
+    "where": [
+      "src/renderer/index.html:73"
+    ],
+    "context": [
+      "<span data-t>Keep photo details (date, camera, location)</span>"
+    ]
+  },
+  "Keep the original file date": {
+    "where": [
+      "src/renderer/index.html:77"
+    ],
+    "context": [
+      "<span data-t>Keep the original file date</span>"
+    ]
+  },
+  "Large, 4000px long edge": {
+    "where": [
+      "src/renderer/index.html:40"
+    ],
+    "context": [
+      "<option value=\"4000\" data-t>Large, 4000px long edge</option>"
+    ]
+  },
+  "Looking for photos...": {
+    "where": [
+      "src/renderer/app.js:115"
+    ],
+    "context": [
+      "choose.textContent = t('Looking for photos...');"
+    ]
+  },
+  "looks like the conversion of {name}, so it was left alone": {
+    "where": [
+      "src/engine.js:448"
+    ],
+    "context": [
+      "if (plan.reason === 'earlier-output') return engineWords.t('looks like the conversion of {name}, so it was left alone', { name: base(plan.from) });"
+    ]
+  },
+  "Lossless and larger. Photo details are not carried over, so there is no quality to set.": {
+    "where": [
+      "src/renderer/app.js:267"
+    ],
+    "context": [
+      "? t('Lossless and larger. Photo details are not carried over, so there is no quality to set.')"
+    ]
+  },
+  "Medium, 2000px long edge": {
+    "where": [
+      "src/renderer/index.html:41"
+    ],
+    "context": [
+      "<option value=\"2000\" data-t>Medium, 2000px long edge</option>"
+    ]
+  },
+  "Next to each original": {
+    "where": [
+      "src/renderer/app.js:198",
+      "src/renderer/app.js:203",
+      "src/renderer/app.js:595"
+    ],
+    "context": [
+      "if (!from) { setOutputLabel(state.outputDir || t('Next to each original')); return; }",
+      "setOutputLabel(chosen ? state.outputDir : beside ? t('Next to each original') : t('In a new folder beside the original'));",
+      "setOutputLabel(t('Next to each original'));"
+    ]
+  },
+  "No image found inside this HEIC file": {
+    "where": [
+      "src/engine.js:129"
+    ],
+    "context": [
+      "noHeif: t('No image found inside this HEIC file'),"
+    ]
+  },
+  "No image found inside this TIFF": {
+    "where": [
+      "src/engine.js:132"
+    ],
+    "context": [
+      "tiffNone: t('No image found inside this TIFF'),"
+    ]
+  },
+  "No photos in there. Just JPEG looks for HEIC, HEIF, DNG and camera RAW, JPEG, PNG, TIFF and WebP files.": {
+    "where": [
+      "src/renderer/app.js:127"
+    ],
+    "context": [
+      "start.error(t('No photos in there. Just JPEG looks for HEIC, HEIF, DNG and camera RAW, JPEG, PNG, TIFF and WebP files.'));"
+    ]
+  },
+  "Not an image file we recognize": {
+    "where": [
+      "src/engine.js:128"
+    ],
+    "context": [
+      "unknown: t('Not an image file we recognize'),"
+    ]
+  },
+  "Nothing converted. {counts}": {
+    "where": [
+      "src/renderer/app.js:540"
+    ],
+    "context": [
+      ": t('Nothing converted. {counts}', { counts });"
+    ]
+  },
+  "RAW decoder returned no image": {
+    "where": [
+      "src/raw.js:52"
+    ],
+    "context": [
+      "if (!img || !img.width || !img.height) throw failure(t('RAW decoder returned no image'));"
+    ]
+  },
+  "Refusing to write over the original file": {
+    "where": [
+      "src/main.js:298",
+      "src/main.js:328"
+    ],
+    "context": [
+      "throw new Error(words.t('Refusing to write over the original file'));",
+      "throw new Error(words.t('Refusing to write over the original file'));"
+    ]
+  },
+  "Replace it (only files Just JPEG made)": {
+    "where": [
+      "src/renderer/index.html:66"
+    ],
+    "context": [
+      "<option value=\"overwrite\" data-t>Replace it (only files Just JPEG made)</option>"
+    ]
+  },
+  "Replaced the {n} photo from before. {estimate}|Replaced the {n} photos from before. {estimate}": {
+    "where": [
+      "src/renderer/app.js:140"
+    ],
+    "context": [
+      "note.textContent = tn(replaced, 'Replaced the {n} photo from before. {estimate}', 'Replaced the {n} photos from before. {estimate}', { estimate: note.textContent }).trim();"
+    ]
+  },
+  "Roughly {time}": {
+    "where": [
+      "src/renderer/app.js:181"
+    ],
+    "context": [
+      "? t('Roughly {time}', { time: formatDuration(seconds) })"
+    ]
+  },
+  "Save to": {
+    "where": [
+      "src/renderer/index.html:48"
+    ],
+    "context": [
+      "<div class=\"k-label\" data-t>Save to</div>"
+    ]
+  },
+  "Saved {n} file in {folders} beside the originals|Saved {n} files in {folders} beside the originals": {
+    "where": [
+      "src/renderer/app.js:499"
+    ],
+    "context": [
+      "if (folders.length > 1 && !results.besideCount) return tn(saved, 'Saved {n} file in {folders} beside the originals', 'Saved {n} files in {folders} beside the originals', { folders: newFolders() });"
+    ]
+  },
+  "Saved {n} file in {place}, {beside}|Saved {n} files in {place}, {beside}": {
+    "where": [
+      "src/renderer/app.js:502"
+    ],
+    "context": [
+      "return tn(saved - n, 'Saved {n} file in {place}, {beside}', 'Saved {n} files in {place}, {beside}', {"
+    ]
+  },
+  "Saved next to the originals": {
+    "where": [
+      "src/renderer/app.js:507"
+    ],
+    "context": [
+      "return state.folderName ? t('Saved next to the originals in {folder}', { folder: state.folderName }) : t('Saved next to the originals');"
+    ]
+  },
+  "Saved next to the originals in {folder}": {
+    "where": [
+      "src/renderer/app.js:507"
+    ],
+    "context": [
+      "return state.folderName ? t('Saved next to the originals in {folder}', { folder: state.folderName }) : t('Saved next to the originals');"
+    ]
+  },
+  "Saved to {folder}": {
+    "where": [
+      "src/renderer/app.js:493"
+    ],
+    "context": [
+      "if (settings.outDir) return t('Saved to {folder}', { folder: settings.outDir });"
+    ]
+  },
+  "saving {name} here would replace the original": {
+    "where": [
+      "src/engine.js:451"
+    ],
+    "context": [
+      "if (plan.reason === 'original') return voice === 'app' ? engineWords.t('saving {name} here would replace the original', { name }) : 'it would replace the original';"
+    ]
+  },
+  "Shrinking makes files much smaller for email and the web.": {
+    "where": [
+      "src/renderer/index.html:44"
+    ],
+    "context": [
+      "<p class=\"hint\" data-t>Shrinking makes files much smaller for email and the web.</p>"
+    ]
+  },
+  "Skip it": {
+    "where": [
+      "src/renderer/index.html:64"
+    ],
+    "context": [
+      "<option value=\"skip\" data-t>Skip it</option>"
+    ]
+  },
+  "Skipped: {reason}": {
+    "where": [
+      "src/renderer/app.js:378"
+    ],
+    "context": [
+      "return { skipped: true, note: t('Skipped: {reason}', { reason: skipText(plan, 'app') }) };"
+    ]
+  },
+  "Small, 1200px long edge": {
+    "where": [
+      "src/renderer/index.html:42"
+    ],
+    "context": [
+      "<option value=\"1200\" data-t>Small, 1200px long edge</option>"
+    ]
+  },
+  "Stopped. {counts}": {
+    "where": [
+      "src/renderer/app.js:538"
+    ],
+    "context": [
+      "const title = results.stopped ? t('Stopped. {counts}', { counts })"
+    ]
+  },
+  "The photos could not be converted: {reason}": {
+    "where": [
+      "src/renderer/app.js:576"
+    ],
+    "context": [
+      "run.failed(t('The photos could not be converted: {reason}', { reason: plainError(err) }));"
+    ]
+  },
+  "The RAW decoder did not answer in {seconds} seconds, so it was stopped. The file may be damaged": {
+    "where": [
+      "src/raw.js:35"
+    ],
+    "context": [
+      "() => reject(failure(t('The RAW decoder did not answer in {seconds} seconds, so it was stopped. The file may be damaged'), { seconds: Math.round(timeoutMs / 1000) }, RawTimeout)),"
+    ]
+  },
+  "This RAW file is damaged or incomplete, so it was not converted": {
+    "where": [
+      "src/engine.js:134"
+    ],
+    "context": [
+      "rawDamaged: t('This RAW file is damaged or incomplete, so it was not converted'),"
+    ]
+  },
+  "TIFF reports a zero-sized image": {
+    "where": [
+      "src/engine.js:133"
+    ],
+    "context": [
+      "tiffEmpty: t('TIFF reports a zero-sized image'),"
+    ]
+  },
+  "To convert the skipped ones too, choose \"{choice}\" under \"{setting}\", or another folder to save to.": {
+    "where": [
+      "src/renderer/app.js:545"
+    ],
+    "context": [
+      "const hint = t('To convert the skipped ones too, choose \"{choice}\" under \"{setting}\", or another folder to save to.', { choice: t('Keep both'), setting: t('If a file already exists') });"
+    ]
+  },
+  "Too many files with this name already exist": {
+    "where": [
+      "src/engine.js:307"
+    ],
+    "context": [
+      "throw new Error(engineWords.t('Too many files with this name already exist'));"
+    ]
+  },
+  "Turns photos from any camera into JPEG.": {
+    "where": [
+      "src/renderer/app.js:619"
+    ],
+    "context": [
+      "line: t('Turns photos from any camera into JPEG.'),"
+    ]
+  },
+  "Wait for this run to finish first.": {
+    "where": [
+      "src/renderer/app.js:654"
+    ],
+    "context": [
+      "$('plan-note').textContent = t('Wait for this run to finish first.');"
+    ]
+  },
+  "Worker crashed": {
+    "where": [
+      "src/renderer/app.js:232"
+    ],
+    "context": [
+      "for (const { reject } of worker.pending.values()) reject(new Error(e.message || t('Worker crashed')));"
+    ]
+  },
+  "Your chosen folder is used, with the folder's own subfolders inside it.": {
+    "where": [
+      "src/renderer/app.js:206"
+    ],
+    "context": [
+      "? t('Your chosen folder is used, with the folder\\'s own subfolders inside it.')"
+    ]
+  }
+}

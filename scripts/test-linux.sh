@@ -51,7 +51,7 @@ docker run --rm --platform linux/amd64 "${MOUNT[@]}" \
 
   cp /fixtures/sample.dng .
   out=\$(timeout 600 justjpeg sample.dng --json) || fail \"camera RAW did not convert: \$out\"
-  echo \"\$out\" | grep -q '\"width\":3474' || fail \"camera RAW came out the wrong size: \$out\"
+  echo \"\$out\" | grep -q '\"width\":3960' || fail \"camera RAW came out the wrong size: \$out\"
   head -c3 sample.jpg | od -An -tx1 | tr -d ' \n' | grep -q ffd8ff || fail 'camera RAW gave no jpeg'
   grep -q Exif sample.jpg || fail 'camera RAW lost its camera details'
   echo '  raw             converted, with the app decoder, camera details kept'

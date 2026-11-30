@@ -10,6 +10,8 @@
 // LibRaw has already turned the picture upright by the camera's own flip
 // (the metadata still reports it). Nothing here or after it turns it again.
 
+import { t, failure } from './said.js';
+
 /** How long one decode may take before it is given up as hung. */
 export const RAW_TIMEOUT_MS = 180000;
 
@@ -29,7 +31,8 @@ export async function decodeRaw(bytes, { loadLibRaw, timeoutMs = RAW_TIMEOUT_MS 
   let timer;
   const timedOut = new Promise((_, reject) => {
     timer = setTimeout(
-      () => reject(new RawTimeout(`The RAW decoder did not answer in ${Math.round(timeoutMs / 1000)} seconds, so it was stopped. The file may be damaged`)),
+      // The sentence travels with the error, so the window can say it in its language (said.js).
+      () => reject(failure(t('The RAW decoder did not answer in {seconds} seconds, so it was stopped. The file may be damaged'), { seconds: Math.round(timeoutMs / 1000) }, RawTimeout)),
       timeoutMs,
     );
   });
@@ -46,7 +49,7 @@ async function run(lr, bytes) {
   // a copy, or the caller is left holding an empty ArrayBuffer.
   await lr.open(bytes.slice());
   const img = await lr.imageData();
-  if (!img || !img.width || !img.height) throw new Error('RAW decoder returned no image');
+  if (!img || !img.width || !img.height) throw failure(t('RAW decoder returned no image'));
 
   const { width, height } = img;
   const src = img.data;

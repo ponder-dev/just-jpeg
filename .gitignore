@@ -15,8 +15,9 @@ test/fixtures/sample.arw
 test/fixtures/sample.raf
 test/fixtures/sample.orf
 test/fixtures/sample.rw2
-test/fixtures/sample.tiff
 test/fixtures/raw/
+# Made from pattern.bmp by the same script, so not committed either.
+test/fixtures/sample.tiff
 
 # The vector is the single source of truth and the only icon artifact in git.
 # `npm run icon` rebuilds the png, the iconset (every size rendered from the
@@ -37,7 +38,4 @@ PLAN.md
 # Local notes and files that stay on this machine
 _docs/
 
-# The testing house stays on this machine, in every repo (decided 2026-11-13).
-# bin/prepublish refuses a push that carries it.
-.administration/
 dist*/

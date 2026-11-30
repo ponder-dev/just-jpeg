@@ -5,6 +5,10 @@ name: Build and release
 #
 # Or run it by hand from the Actions tab to get installers without publishing.
 #
+# Run by hand with "npm" ticked and a tag to publish that tag's command line
+# to npm only, from that tag's files: for a release whose npm step failed
+# after the tag was out, since a tag is never moved.
+#
 # Publishing the drafted release then publishes the command line to npm, as
 # @ponderdev/justjpeg, through npm trusted publishing: no token is stored
 # anywhere. So each public step is its own act: the tag, then publishing the
@@ -13,6 +17,15 @@ on:
   push:
     tags: ['v*']
   workflow_dispatch:
+    inputs:
+      npm:
+        description: Publish the command line to npm only (from the tag below), no build
+        type: boolean
+        default: false
+      tag:
+        description: The released tag to publish to npm, like v1.3.0
+        type: string
+        default: ''
   release:
     types: [published]
 
@@ -21,7 +34,7 @@ permissions:
 
 jobs:
   build:
-    if: github.event_name != 'release'
+    if: github.event_name != 'release' && !inputs.npm
     strategy:
       fail-fast: false
       matrix:
@@ -174,13 +187,26 @@ jobs:
   # (release.yml) as the package's trusted publisher first.
   npm:
     name: Publish the command line to npm
-    if: github.event_name == 'release'
+    if: github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && inputs.npm)
     runs-on: ubuntu-latest
     permissions:
       contents: read
       id-token: write
     steps:
       - uses: actions/checkout@v4
+        with:
+          # A release builds from its own tag; a run by hand from the tag it names.
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref }}
+
+      - name: A run by hand names a released tag, and publishes that version only
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          TAG: ${{ inputs.tag }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          case "$TAG" in v[0-9]*.[0-9]*.[0-9]*) ;; *) echo "name a tag like v1.3.0, not '$TAG'"; exit 1;; esac
+          test "v$(node -p "require('./package.json').version")" = "$TAG"
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft -q '.isDraft' | grep -qx false
 
       - uses: actions/setup-node@v4
         with:
@@ -197,7 +223,8 @@ jobs:
         run: |
           npm pkg set name=@ponderdev/justjpeg
           npm pkg delete private devDependencies
-          test "$(npm pkg get scripts.postinstall)" = '"node scripts/link-skill.cjs"'
+          # Read with node, not npm pkg get: npm 12 prints that without quotes.
+          test "$(node -p "require('./package.json').scripts.postinstall")" = 'node scripts/link-skill.cjs'
           node src/cli.mjs --version
           npm pack --dry-run 2>&1 | tee pack.txt
           grep -q 'agents/skills/justjpeg/SKILL.md' pack.txt

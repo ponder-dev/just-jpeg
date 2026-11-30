@@ -16,6 +16,7 @@ import {
 } from '../engine.js';
 import { buildExif } from '../exif.js';
 import { decodeRaw as decodeRawShared, RawTimeout } from '../raw.js';
+import { t, failure, saidOf } from '../said.js';
 
 let heif = null;
 let libraw = null;
@@ -88,7 +89,7 @@ async function toDrawable(decoded) {
 async function convert({ bytes, name = '', format, quality, maxDim, keepMetadata, maxQuality }) {
   const input = new Uint8Array(bytes);
   let kind = sniff(input);
-  if (kind === 'unknown') throw new Error(MESSAGES.unknown);
+  if (kind === 'unknown') throw failure(MESSAGES.unknown);
 
   let decoded;
   let rawMeta = null;
@@ -116,12 +117,12 @@ async function convert({ bytes, name = '', format, quality, maxDim, keepMetadata
       rawMeta = result.meta;
     } catch (rawError) {
       if (isCameraRaw(input, name)) {
-        throw new Error(rawError instanceof RawTimeout ? rawError.message : MESSAGES.rawDamaged);
+        throw rawError instanceof RawTimeout ? rawError : failure(MESSAGES.rawDamaged);
       }
       try {
         ({ image: decoded, orientation: tiffTurn, icc: tiffIcc } = tiffToImageData(input));
       } catch (tiffError) {
-        throw new Error(`${rawError.message} (also tried TIFF: ${tiffError.message})`);
+        throw failure(t('{raw} (also tried TIFF: {tiff})'), { raw: saidOf(rawError), tiff: saidOf(tiffError) });
       }
     }
   } else {
@@ -174,6 +175,9 @@ self.onmessage = async (e) => {
       [result.bytes.buffer],
     );
   } catch (err) {
-    self.postMessage({ id, ok: false, error: (err && err.message) || String(err) });
+    // This worker has no language: the English goes as the error, and the
+    // sentence with its slots as said, which the page says in the window's
+    // language (said.js). A decoder library's own message has no sentence.
+    self.postMessage({ id, ok: false, error: (err && err.message) || String(err), said: saidOf(err) });
   }
 };

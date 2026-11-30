@@ -53,11 +53,6 @@ const FIXTURES = [
   { file: 'sample.raf', url: 'https://raw.pixls.us/data-unique/Fujifilm/X-Pro2/_DSF3051.RAF', why: 'Fujifilm RAF' },
   { file: 'sample.orf', url: 'https://raw.pixls.us/data-unique/Olympus/XZ-1/p1319978.orf', why: 'Olympus ORF' },
   { file: 'sample.rw2', url: 'https://raw.pixls.us/data-unique/Panasonic/DC-GH5S/P1022085.RW2', why: 'Panasonic RW2' },
-  {
-    file: 'sample.tiff',
-    url: 'https://filesamples.com/samples/image/tiff/sample_640%C3%97426.tiff',
-    why: 'a plain TIFF, which LibRaw refuses and UTIF has to pick up',
-  },
 ];
 
 // The command line's camera RAW set, one file per maker (CC0, raw.pixls.us),
@@ -70,6 +65,49 @@ await fs.mkdir(path.join(dir, 'raw'), { recursive: true });
 
 let fetched = 0;
 let failed = 0;
+
+// A plain TIFF, which LibRaw refuses and UTIF has to pick up. It is made here
+// rather than downloaded (the sample site it once came from refuses CI), from
+// the repo's own generated pattern.bmp, written uncompressed 8-bit RGB by the
+// utif library the app already uses. Nothing third-party is in it.
+await makeTiff(path.join(dir, 'pattern.bmp'), path.join(dir, 'sample.tiff'));
+
+async function makeTiff(from, target) {
+  try {
+    await fs.access(target);
+    console.log('  have    sample.tiff');
+    return;
+  } catch { /* not there yet, make it */ }
+  const bmp = await fs.readFile(from);
+  const at = bmp.readUInt32LE(10);
+  const w = bmp.readInt32LE(18);
+  const rows = bmp.readInt32LE(22);
+  const h = Math.abs(rows);
+  if (bmp.readUInt16LE(28) !== 24) throw new Error(`${from} is not a 24-bit BMP`);
+  const stride = Math.ceil((w * 3) / 4) * 4;
+  const rgb = Buffer.alloc(w * h * 3);
+  for (let y = 0; y < h; y++) {
+    // A negative height means the rows run top to bottom; otherwise bottom up.
+    const src = at + (rows < 0 ? y : h - 1 - y) * stride;
+    for (let x = 0; x < w; x++) {
+      rgb[(y * w + x) * 3] = bmp[src + x * 3 + 2];
+      rgb[(y * w + x) * 3 + 1] = bmp[src + x * 3 + 1];
+      rgb[(y * w + x) * 3 + 2] = bmp[src + x * 3];
+    }
+  }
+  const { default: UTIF } = await import('utif');
+  const pixelsAt = 1000;
+  const head = Buffer.from(UTIF.encode([{
+    t256: [w], t257: [h], t258: [8, 8, 8], t259: [1], t262: [2], t273: [pixelsAt],
+    t277: [3], t278: [h], t279: [rgb.length], t282: [72], t283: [72], t284: [1], t296: [2],
+  }]));
+  if (head.length > pixelsAt) throw new Error('TIFF header too long');
+  const out = Buffer.alloc(pixelsAt + rgb.length);
+  head.copy(out, 0);
+  rgb.copy(out, pixelsAt);
+  await fs.writeFile(target, out);
+  console.log(`  made    sample.tiff  ${(out.length / 1024).toFixed(0)}KB  ${w}x${h}, from pattern.bmp`);
+}
 
 for (const fixture of FIXTURES) {
   const target = path.join(dir, fixture.file);

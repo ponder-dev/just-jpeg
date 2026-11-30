@@ -1,4 +1,5 @@
 'use strict';
+process.env.KIT_NO_EXTERNAL = '1';   // never the person's real browser: the kit's guard records every external open instead
 /*
  * The real app, offscreen: the bundled main and preload (app/), the real page,
  * the real conversion worker, and a REAL folder dropped on the window through
@@ -22,7 +23,7 @@ app.setPath('userData', USER_DATA);
 // exits, and an error thrown here became a dialog box that waited for a click,
 // so the test never ended (the "hang" in the packaged Windows app).
 process.on('exit', () => {
-  for (const d of [ROOT, ROOT + '-picked', USER_DATA]) {
+  for (const d of [ROOT, ROOT + '-picked', ROOT + '-switch', USER_DATA]) {
     try { fs.rmSync(d, { recursive: true, force: true }); } catch { /* left for the system's temp clean-up */ }
   }
 });
@@ -40,6 +41,7 @@ dialog.showOpenDialog = async (...args) => {
 };
 
 require('../app/main.cjs');
+if (!require('electron').shell.openExternal.kitGuard) throw new Error('shell.openExternal is not guarded, so a click in this test could open the real browser (KIT_NO_EXTERNAL and the kit guard in src/kit/window.cjs)');
 
 let failures = 0;
 function check(ok, what, got) {
@@ -97,6 +99,75 @@ app.whenReady().then(async () => {
   check(mac ? !(await js("!!document.getElementById('btn-choose-folder')")) : await shown('#btn-choose-folder'), mac ? 'a Mac has no Choose a folder button' : 'Windows and Linux have Choose a folder');
   if (!mac) check(await text('#btn-choose-folder') === 'Choose a folder', 'and it is called Choose a folder');
   check(await text('#start .k-zone-say') === 'Drop your photos or a folder here', 'the drop line says a folder can be dropped');
+
+  // The window's language: the bridge tells main the language and
+  // opens the tool's issue page for a wrong translation; main answers the
+  // language it is told; the licences lead the footer's left place, which the
+  // language button shares, then the promise, then the credit.
+  const lang = await js(`(() => {
+    const kids = [...document.querySelectorAll('footer > *')].map((n) => n.id || n.className);
+    const left = document.querySelector('footer > .k-footer-start');
+    return {
+      bridge: typeof window.ponder.language === 'function' && typeof window.ponder.translationMistake === 'function' && typeof window.ponder.reloadWindow === 'function',
+      sibling: typeof window.ponder.openSibling === 'function',
+      licencesFirst: kids.join(',') === 'k-footer-start,k-footer-promise,site' && !!left && !!left.firstElementChild && left.firstElementChild.id === 'licences',
+      offered: window.Kit.offered().map(([code]) => code),
+      languageButton: !!document.getElementById('language'),
+      lang: window.Kit.lang,
+    };
+  })()`);
+  check(lang.bridge, 'the bridge has language, translationMistake and reloadWindow', lang);
+  check(lang.sibling, 'the bridge has openSibling (the kit\'s family hints)', lang);
+  check(lang.licencesFirst, 'the footer is the licences (with the language), then the promise, then the credit', lang);
+  check(lang.languageButton === (lang.offered.length > 1), 'the language button shows only when more than one language is offered', lang);
+  check(await js(`window.ponder.language(${JSON.stringify(lang.lang)})`) === lang.lang, 'main takes the window\'s language', lang.lang);
+
+  // Picking a language in the footer changes the window. The page cannot
+  // reload itself where navigation is refused, so main reloads it (the
+  // bridge's reloadWindow); the words must come out in the language picked.
+  if (lang.offered.includes('es')) {
+    const es = (() => { const w = {}; new Function('window', 'module', fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'strings.js'), 'utf8'))(w); return w.KitStrings; })().es;   // the built strings: every sentence the window says, the kit's shared ones too
+    const spanish = mac ? es['Choose photos or folders'] : es['Choose photos'];
+    // Real work on screen first: a folder of photos, settings changed, a
+    // finished run. The switch must put all of it back, in the new language.
+    const trip = path.join(ROOT + '-switch', 'Trip');
+    photo(trip, 'one.png');
+    photo(trip, 'two.png');
+    await drop(trip);
+    await js(`(() => { document.getElementById('quality').value = '70'; document.getElementById('size').value = '2000';
+      document.getElementById('existing').value = 'rename'; document.getElementById('keep-date').checked = false; })()`);
+    await convert();
+    const before = await js(`({ title: document.querySelector('#run .k-run-done-title').textContent, where: document.querySelector('#run .k-run-done-where').textContent,
+      count: (document.querySelector('#run .k-run-done-title').textContent.match(/\\d+/) || [''])[0] })`);
+    check(/Trip \(JPEG\)/.test(before.where) && before.count === '2', 'a finished run is on screen before the switch', before);
+    await js("document.getElementById('language').click()");
+    await js("document.querySelector('.k-menu [data-value=\"es\"]').click()");
+    const end = Date.now() + 10000;
+    let said = '';
+    while (Date.now() < end) {
+      try { said = await text('#btn-choose'); } catch { /* between loads */ }
+      if (said === spanish) break;
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    check(said === spanish, 'picking Español in the footer changes the window\'s words', said);
+    check(await js('document.documentElement.lang') === 'es', 'and the page says it is Spanish');
+    // The language switch keeps the person's work.
+    await until("document.getElementById('run').dataset.state === 'done'", 10, 'the finished run to come back');
+    const after = await js(`({ landed: document.getElementById('start').classList.contains('landed'), name: (document.querySelector('#start .k-file-name') || {}).textContent,
+      title: document.querySelector('#run .k-run-done-title').textContent, where: document.querySelector('#run .k-run-done-where').textContent,
+      button: document.querySelector('#run .k-run-done-actions .btn').textContent,
+      quality: document.getElementById('quality').value, size: document.getElementById('size').value, existing: document.getElementById('existing').value,
+      keepDate: document.getElementById('keep-date').checked, keepMetadata: document.getElementById('keep-metadata').checked })`);
+    check(after.landed && after.name === 'Trip', 'after the switch the same folder is still in the queue', after);
+    check(after.quality === '70' && after.size === '2000' && after.existing === 'rename' && after.keepDate === false && after.keepMetadata === true, 'and the settings are as they were', after);
+    check(after.title !== before.title && (after.title.match(/\d+/) || [''])[0] === before.count, 'and the finished run shows the same count, in Spanish', after.title);
+    check(/Trip \(JPEG\)/.test(after.where) && after.button === es['Show me the folder'], 'and where the files went, with Show me working, in Spanish', after);
+    await js('window.localStorage.clear()');
+    await js('window.ponder.reloadWindow()');
+    for (let i = 0; i < 100 && (await text('#btn-choose').catch(() => '')) === spanish; i++) await new Promise((r) => setTimeout(r, 100));
+    await new Promise((r) => setTimeout(r, 500));
+    check(await js('document.documentElement.lang') === 'en', 'cleared, the next load is English again', await js('document.documentElement.lang'));
+  }
 
   // The title strip: under the traffic lights on a Mac; on Windows and Linux
   // the app's own dark title bar, the system buttons' height, with the
@@ -174,7 +245,7 @@ app.whenReady().then(async () => {
   check(await text('#run .k-run-done-where') === 'Saved 3 files in Holiday (JPEG)', 'the done card says where they went', await text('#run .k-run-done-where'));
   check(JSON.stringify(tree(into)) === JSON.stringify(['beach.jpg', 'sunset.jpg', path.join('trip', 'hike.jpg')]), 'results are in the new folder, subfolders mirrored, names kept with .jpg', tree(into));
   check(fs.readFileSync(path.join(into, 'sunset.jpg')).equals(fs.readFileSync(path.join(FIXTURES, 'plain.jpg'))), 'a photo already a JPEG is copied in as it is');
-  check(await text('#run .k-run-done-title') === 'Done. 2 photos converted, 1 already JPEG, copied as they are', 'the done card says how many were converted and how many were already fine', await text('#run .k-run-done-title'));
+  check(await text('#run .k-run-done-title') === 'Done. 2 photos converted, 1 already JPEG, copied as it is', 'the done card says how many were converted and how many were already fine', await text('#run .k-run-done-title'));
   check(JSON.stringify(tree(holiday)) === JSON.stringify([...before, path.join('Old (JPEG)', 'old.png')].sort()), 'the folder itself is untouched');
   check(await text('#run .k-run-done-actions .btn') === 'Show me the folder', 'the button says Show me the folder', await text('#run .k-run-done-actions .btn'));
 
@@ -263,6 +334,40 @@ app.whenReady().then(async () => {
   fs.writeFileSync(path.join(bare, 'a.txt'), 'x');
   await drop(bare);
   check(/^No photos in there/.test(await text('#start .k-error')), 'a folder with no photos says so', await text('#start .k-error'));
+  check(!(await shown('#family-hint')), 'a file that is neither photo nor video points to no sibling');
+
+  // Family hint: a video is refused as before, with one line that
+  // points to Just Fits; Try Just Fits asks main for that sibling by id, and
+  // main opens its ponderdev.com page and nothing else (the system's browser
+  // is stood in for, so nothing opens); a photo dropped next clears the line.
+  const { shell } = require('electron');
+  const opened = [];
+  const realOpen = shell.openExternal;
+  shell.openExternal = async (url) => { opened.push(url); };
+  const clip = path.join(ROOT, 'clip.mp4');
+  fs.writeFileSync(clip, 'not really a video');
+  await drop(clip);
+  await until("(() => { const h = document.getElementById('family-hint'); return !!(h && h.offsetParent); })()", 20, 'the family hint');
+  const hint = await js(`(() => { const h = document.getElementById('family-hint'); const b = h.querySelector('.k-hint-go');
+    return { text: (h.querySelector('span') || {}).textContent, button: b && b.textContent, sibling: b && b.dataset.sibling }; })()`);
+  check(/^No photos in there/.test(await text('#start .k-error')), 'a video is refused as before', await text('#start .k-error'));
+  check(hint.text === 'Just JPEG converts photos. To make a video small enough to send, try Just Fits.' && hint.button === 'Try Just Fits' && hint.sibling === 'justfits', 'and the line under it points to Just Fits', hint);
+  await js("document.querySelector('#family-hint .k-hint-go').click()");
+  await new Promise((r) => setTimeout(r, 200));
+  check(opened.join(',') === 'https://ponderdev.com/justfits', 'Try Just Fits asks main to open Just Fits\' page', opened);
+  check(await js("window.ponder.openSibling('https://example.com')") === false, 'main opens nothing for an address instead of a family id');
+  shell.openExternal = realOpen;
+  await drop(path.join(single, 'one.png'));
+  await until("document.getElementById('start').classList.contains('landed')", 20, 'the photo to land');
+  check(!(await shown('#family-hint')), 'a photo after it clears the line');
+  // A Live Photo handed in whole: the .MOV beside its own photo is passed over
+  // as ever, with no line about videos.
+  const live = path.join(ROOT, 'Live');
+  photo(live, 'IMG_0001.png');
+  fs.writeFileSync(path.join(live, 'IMG_0001.MOV'), 'the moving half');
+  await drop(path.join(live, 'IMG_0001.png'), path.join(live, 'IMG_0001.MOV'));
+  await new Promise((r) => setTimeout(r, 300));
+  check(!(await shown('#family-hint')), 'a Live Photo\'s .MOV beside its photo points to no sibling');
 
   check(problems.length === 0, 'no errors in the page', problems);
   cdp.detach();

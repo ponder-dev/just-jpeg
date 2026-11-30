@@ -1,3 +1,4 @@
+process.env.KIT_NO_EXTERNAL = '1';   // never the person's real browser: the kit's guard records every external open instead
 // Drives the real window, built from the kit, through a whole run: the start
 // screen, photos landing, the run part under Convert (working, the queue,
 // done), Start again, and a run that fails as a whole. The page and the
@@ -8,6 +9,7 @@
 //   npm run bundle && node scripts/electron.cjs test/ui.test.cjs
 
 const { app, BrowserWindow, ipcMain } = require('electron');
+{ const { shell } = require('electron'); const kitGuard = async (url) => { process.stderr.write(`test: not opening ${url}\n`); }; kitGuard.kitGuard = true; shell.openExternal = kitGuard; }
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');

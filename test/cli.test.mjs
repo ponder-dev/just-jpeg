@@ -324,7 +324,7 @@ test('JPEG and PNG output carry the mark; a photo copied in does not; the file s
   }
 });
 
-// --- the phone folder, and the formats the command line leaves to the app (tools-78) ---
+// --- the phone folder, and the formats the command line leaves to the app ---
 
 test('a phone folder: Live Photo .MOV and .AAE sidecars beside the HEICs are not pictures, so none is a failure or "could not be read"', () => {
   const phone = path.join(dir, 'phone', 'DCIM', '100APPLE');

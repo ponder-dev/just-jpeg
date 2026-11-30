@@ -1,7 +1,7 @@
 {
   "name": "justjpeg",
   "productName": "Just JPEG",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "Convert Apple HEIC photos and camera RAW files to JPEG or PNG, thousands at a time.",
   "author": {
     "name": "PonderDev",
@@ -43,7 +43,7 @@
     "dist:mac": "npm run icon && npm run bundle && electron-builder --mac",
     "dist:win": "npm run icon:ensure && npm run bundle && electron-builder --win",
     "dist": "npm run icon && npm run bundle && electron-builder --mac --win",
-    "test": "node test/paths.test.mjs && node test/show.test.mjs && node test/pixels.test.mjs && node test/engine.test.mjs && node test/tiff.test.mjs && node test/licences.test.mjs && node test/cli.test.mjs && node test/raw.test.mjs && node test/contract.test.mjs && node test/skill.test.cjs && node test/linux-launcher.test.cjs && npm run bundle && node scripts/electron.cjs test/selftest.cjs && node scripts/electron.cjs test/ui.test.cjs && node scripts/electron.cjs test/window.test.cjs",
+    "test": "node test/paths.test.mjs && node test/show.test.mjs && node test/pixels.test.mjs && node test/engine.test.mjs && node test/tiff.test.mjs && node test/licences.test.mjs && node test/cli.test.mjs && node test/raw.test.mjs && node test/contract.test.mjs && node test/skill.test.cjs && node test/words.test.mjs && node test/linux-launcher.test.cjs && npm run bundle && node scripts/electron.cjs test/selftest.cjs && node scripts/electron.cjs test/ui.test.cjs && node scripts/electron.cjs test/window.test.cjs",
     "test:window": "npm run bundle && node scripts/electron.cjs test/window.test.cjs",
     "test:linux": "./scripts/test-linux.sh",
     "dist:linux": "npm run icon:ensure && npm run bundle && electron-builder --linux",

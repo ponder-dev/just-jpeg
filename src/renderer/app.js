@@ -3,11 +3,31 @@
 // kit/kit.js): the start screen, the file row, the settings, and the run part
 // under the Convert button, which shows working, the queue, done and failed.
 // The window stays on the settings during and after a run.
+//
+// Every word it shows goes through the kit's language (Kit.t and Kit.tn, the
+// English sentence as the key), and what it hands the kit's parts is already
+// translated: the kit does not translate what it is given. The engine says a
+// skip through the same words once it is handed them, below; the worker has
+// no language, so a failure it meets comes with its sentence (said.js) and is
+// said here (say).
 
-import { skipText } from '../engine.js';
+import { skipText, useWords } from '../engine.js';
 
 const $ = (id) => document.getElementById(id);
 const Kit = window.Kit;
+
+// The language first, before anything shows a word: main is told it (so its
+// pickers, menu and messages follow), and the engine, bundled into this
+// script, says its sentences in it too.
+Kit.languages({
+  tell: window.ponder.language,
+  mistake: window.ponder.translationMistake,
+  reload: window.ponder.reloadWindow,
+  busy: () => state.running,
+  keep: () => keepForSwitch(),
+});
+useWords(Kit);
+const { t, tn } = Kit;
 
 const state = {
   files: [],
@@ -20,12 +40,18 @@ const state = {
   cancelled: false,
   repaint: null,  // redraws the run part while a run is going
   results: null,
+  // What was dropped or picked to make the queue (not the photos found in it),
+  // so a language switch can bring the same things back through the same path.
+  inputs: [],
+  // How the last finished run went, for the results screen put back after a switch.
+  lastRun: null,
 };
 
 let start;      // Kit.start: the start screen and the file row
 let run;        // Kit.run: working, the queue, done, failed
 let format;     // Kit.segmented: JPEG or PNG
 let veil;       // Kit.veil: a drop anywhere on the window
+let familyHint; // Kit.hint: a sibling tool for what Just JPEG does not do
 
 function formatBytes(n) {
   if (n < 1024) return `${n} B`;
@@ -34,14 +60,15 @@ function formatBytes(n) {
   return `${(n / 1024 ** 3).toFixed(2)} GB`;
 }
 
+// Sizes stay as they were (B, KB, MB, GB with a point), in every language.
 function formatDuration(seconds) {
   if (!isFinite(seconds) || seconds < 0) return '';
   const s = Math.round(seconds);
-  if (s < 60) return `${s} second${s === 1 ? '' : 's'}`;
+  if (s < 60) return tn(s, '{n} second', '{n} seconds');
   const m = Math.round(s / 60);
-  if (m < 60) return `${m} minute${m === 1 ? '' : 's'}`;
+  if (m < 60) return tn(m, '{n} minute', '{n} minutes');
   const h = Math.floor(m / 60);
-  return `${h}h ${m % 60}m`;
+  return t('{hours}h {minutes}m', { hours: h, minutes: m % 60 });
 }
 
 // ipcRenderer.invoke wraps a handler's error as "Error invoking remote
@@ -51,17 +78,26 @@ function plainError(err) {
   return text.replace(/^Error invoking remote method '[^']*': (?:\w*Error: )?/, '');
 }
 
-function plural(n, word) {
-  return `${n.toLocaleString()} ${word}${n === 1 ? '' : 's'}`;
+// What a failure from the worker says, in the window's language: its
+// sentence and slots (said.js), a slot that is itself a failure said too. A
+// message with no sentence (a decoder library's) is shown as it is.
+function say(said) {
+  if (!said || typeof said !== 'object') return String(said == null ? '' : said);
+  if (typeof said.text !== 'string') return String(said.message || '');
+  const vars = {};
+  for (const [k, v] of Object.entries(said.vars || {})) vars[k] = v && typeof v === 'object' ? say(v) : v;
+  return t(said.text, vars);   // strings: passes on
 }
 
 // A folder's results go into a new folder beside it ("Holiday (JPEG)") unless
 // "Save next to the originals instead" is ticked, or an output folder is chosen.
 const settings = Kit.store('justjpeg', { beside: false });
+// Across a language switch, once: what was on screen (see keepForSwitch).
+const carried = Kit.store('justjpeg-carry', { carry: {} });
 
 // A Mac's picker takes files and folders in one window; Windows and Linux have
 // Choose a folder as a second button, so the main button says photos only there.
-const CHOOSE_LABEL = window.ponder.folderButton ? 'Choose photos' : 'Choose photos or folders';
+const CHOOSE_LABEL = window.ponder.folderButton ? t('Choose photos') : t('Choose photos or folders');
 
 const baseName = (p) => String(p).replace(/[\\/]+$/, '').split(/[\\/]/).pop();
 const formatName = (f) => (f === 'png' ? 'PNG' : 'JPEG');
@@ -73,17 +109,27 @@ async function addPaths(paths) {
   const choose = start.buttons.choose;
   const folder = start.buttons.also;
   start.error('');
+  familyHint.clear();
   choose.disabled = true;
   if (folder) folder.disabled = true;
-  choose.textContent = 'Looking for photos...';
+  choose.textContent = t('Looking for photos...');
   try {
     const found = await window.ponder.scan(paths);
+    // A video handed in is not a photo, and is never converted: Just Fits is
+    // the one for making a video small enough to send. Not the .MOV half of a
+    // Live Photo handed in beside its own photo, which is passed over as ever.
+    const stem = (p) => String(p).replace(/\.[^.\\/]+$/, '').toLowerCase();
+    const photos = new Set(found.map((f) => stem(f.path)));
+    if (paths.some((p) => Kit.kindOf(p) === 'video' && !photos.has(stem(p)))) {
+      familyHint.show('justfits', t('Just JPEG converts photos. To make a video small enough to send, try Just Fits.'));
+    }
     if (!found.length) {
-      start.error('No photos in there. Just JPEG looks for HEIC, HEIF, DNG and camera RAW, JPEG, PNG, TIFF and WebP files.');
+      start.error(t('No photos in there. Just JPEG looks for HEIC, HEIF, DNG and camera RAW, JPEG, PNG, TIFF and WebP files.'));
       return;
     }
     const replaced = state.files.length;
     state.files = found;
+    state.inputs = paths.slice();
     // One folder in: every photo found sits under it, and it is not itself a photo.
     const only = paths.length === 1 ? paths[0] : null;
     state.folderName = only && !found.some((f) => f.path === only) ? baseName(only) : null;
@@ -91,7 +137,7 @@ async function addPaths(paths) {
     // A drop on the settings takes the place of what was there; say so.
     if (replaced) {
       const note = $('plan-note');
-      note.textContent = `Replaced the ${plural(replaced, 'photo')} from before. ${note.textContent}`.trim();
+      note.textContent = tn(replaced, 'Replaced the {n} photo from before. {estimate}', 'Replaced the {n} photos from before. {estimate}', { estimate: note.textContent }).trim();
     }
   } finally {
     choose.disabled = false;
@@ -112,9 +158,9 @@ async function pickFolderAndAdd() {
 
 function landed() {
   const total = state.files.reduce((sum, f) => sum + f.size, 0);
-  const count = plural(state.files.length, 'photo');
-  const name = state.folderName || (state.files.length === 1 ? state.files[0].name : count);
-  start.landed({ name, facts: `${count} · ${formatBytes(total)}` });
+  const n = state.files.length;
+  const name = state.folderName || (n === 1 ? state.files[0].name : tn(n, '{n} photo', '{n} photos'));
+  start.landed({ name, facts: tn(n, '{n} photo · {size}', '{n} photos · {size}', { size: formatBytes(total) }) });
   run.reset();
   state.results = null;
   updateWhere();
@@ -132,7 +178,7 @@ function updatePlanNote() {
   const slower = $('max-quality').checked ? 2.4 : 1;
   const seconds = (state.files.length * perFile * slower) / Math.max(1, poolSize()) / 1000;
   $('plan-note').textContent = state.files.length
-    ? `Roughly ${formatDuration(seconds)}`
+    ? t('Roughly {time}', { time: formatDuration(seconds) })
     : '';
 }
 
@@ -149,17 +195,18 @@ function updateWhere() {
   updateOutputButtons();
   const from = state.files.find((f) => f.from);
   $('where-field').hidden = !from;
-  if (!from) { setOutputLabel(state.outputDir || 'Next to each original'); return; }
+  if (!from) { setOutputLabel(state.outputDir || t('Next to each original')); return; }
   const chosen = Boolean(state.outputDir);
   $('beside').checked = settings.get('beside');
   $('beside').disabled = chosen;
   const beside = $('beside').checked && !chosen;
-  setOutputLabel(chosen ? state.outputDir : beside ? 'Next to each original' : 'In a new folder beside the original');
+  setOutputLabel(chosen ? state.outputDir : beside ? t('Next to each original') : t('In a new folder beside the original'));
+  // The new folder's name is a real name on disk ("Holiday (JPEG)"), the same in every language.
   $('where-hint').textContent = chosen
-    ? 'Your chosen folder is used, with the folder\'s own subfolders inside it.'
+    ? t('Your chosen folder is used, with the folder\'s own subfolders inside it.')
     : beside
-      ? 'Each one is saved beside its original.'
-      : `Otherwise they go in a new folder beside it, ${baseName(from.from)} (JPEG), and the folder itself is left as it is.`;
+      ? t('Each one is saved beside its original.')
+      : t('Otherwise they go in a new folder beside it, {folder}, and the folder itself is left as it is.', { folder: `${baseName(from.from)} (JPEG)` });
 }
 
 // -------------------------------------------------------------- worker pool ---
@@ -178,10 +225,11 @@ function createWorker() {
     const entry = worker.pending.get(data.id);
     if (!entry) return;
     worker.pending.delete(data.id);
-    data.ok ? entry.resolve(data) : entry.reject(new Error(data.error));
+    // A failure keeps its sentence, so the queue can say it in the window's language.
+    data.ok ? entry.resolve(data) : entry.reject(Object.assign(new Error(data.error), { said: data.said }));
   };
   worker.onerror = (e) => {
-    for (const { reject } of worker.pending.values()) reject(new Error(e.message || 'Worker crashed'));
+    for (const { reject } of worker.pending.values()) reject(new Error(e.message || t('Worker crashed')));
     worker.pending.clear();
   };
   worker.run = (job, transfer) => new Promise((resolve, reject) => {
@@ -216,9 +264,10 @@ function updateFormatHint() {
   $('keep-metadata').disabled = png;
   $('keep-metadata-label').classList.toggle('muted', png);
   $('hint-format').textContent = png
-    ? 'Lossless and larger. Photo details are not carried over, so there is no quality to set.'
-    : 'Best for photos. Keeps date, camera and location.'
-      + (state.files.some((f) => SEE_THROUGH.test(f.name)) ? ' See-through parts of PNG, WebP and TIFF files turn white.' : '');
+    ? t('Lossless and larger. Photo details are not carried over, so there is no quality to set.')
+    : state.files.some((f) => SEE_THROUGH.test(f.name))
+      ? t('Best for photos. Keeps date, camera and location. See-through parts of PNG, WebP and TIFF files turn white.')
+      : t('Best for photos. Keeps date, camera and location.');
 }
 
 function readSettings() {
@@ -263,7 +312,7 @@ async function convertAll() {
   const settings = readSettings();
   const files = state.files;
   const total = files.length;
-  const what = `Converting to ${formatName(settings.format)}`;
+  const what = t('Converting to {format}', { format: formatName(settings.format) });
 
   state.running = true;
   state.cancelled = false;
@@ -292,8 +341,8 @@ async function convertAll() {
     // the same one the queue marks as working first.
     const working = marks.findIndex((m) => m.state === 'working');
     run.working({
-      what: state.cancelled ? 'Finishing the ones under way' : what,
-      count: `${finished.toLocaleString()} of ${total.toLocaleString()}`,
+      what: state.cancelled ? t('Finishing the ones under way') : what,
+      count: t('{done} of {total}', { done: Kit.num(finished), total: Kit.num(total) }),
       fraction: total ? finished / total : 0,
       file: working === -1 ? '' : files[working].name,
       left: state.cancelled ? '' : left,
@@ -311,7 +360,7 @@ async function convertAll() {
     finished++;
     const elapsed = (performance.now() - started) / 1000;
     const rate = finished / elapsed;
-    if (finished > 3 && rate > 0) left = `About ${formatDuration((total - finished) / rate)} left`;
+    if (finished > 3 && rate > 0) left = t('About {time} left', { time: formatDuration((total - finished) / rate) });
     paint();
   }
 
@@ -322,11 +371,11 @@ async function convertAll() {
     const plan = await window.ponder.plan({ sourcePath: file.path });
 
     if (plan.action === 'skip') {
-      if (plan.unreadable) throw failure("Couldn't be read. It is damaged, or not a photo.", 'read');
+      if (plan.unreadable) throw failure(t("Couldn't be read. It is damaged, or not a photo."), 'read');
       // A bare count left people guessing which file was skipped and why. The
       // words are the engine's, the command line's too.
       results.skipReasons.add(plan.reason);
-      return { skipped: true, note: `Skipped: ${skipText(plan, 'app')}` };
+      return { skipped: true, note: t('Skipped: {reason}', { reason: skipText(plan, 'app') }) };
     }
 
     // Already in the output format, going into a results folder: copied in as
@@ -359,7 +408,8 @@ async function convertAll() {
         [bytes],
       );
     } catch (err) {
-      throw failure(plainError(err), 'read');
+      // The worker's failures carry their sentence; reading the file is main's, already in the window's words.
+      throw failure(err.said ? say(err.said) : plainError(err), 'read');
     }
 
     try {
@@ -396,12 +446,12 @@ async function convertAll() {
           results.skipped++;
           marks[index] = { state: 'skipped', note: r.note };
         } else {
-          marks[index] = r.copied ? { state: 'done', note: `Already ${formatName(settings.format)}, copied as it is` } : { state: 'done' };
+          marks[index] = r.copied ? { state: 'done', note: t('Already {format}, copied as it is', { format: formatName(settings.format) }) } : { state: 'done' };
         }
       } catch (err) {
         results.failed++;
         if (err.stage === 'save') results.unsaved++; else results.unreadable++;
-        marks[index] = { state: 'failed', note: err.message || 'Could not be converted' };
+        marks[index] = { state: 'failed', note: err.message || t('Could not be converted') };
       }
       tick();
     }
@@ -434,22 +484,33 @@ async function convertAll() {
   results.stopped = state.cancelled && finished < total;
   state.results = results;
   run.queue(queueRows(files, marks, firstUnfinished(), 0, FAILED_AT_END));
+  state.lastRun = { elapsed, settings };
   showDone(results, elapsed, settings);
   updatePlanNote();
 }
 
 function savedWhere(settings, results) {
-  if (settings.outDir) return `Saved to ${settings.outDir}`;
+  if (settings.outDir) return t('Saved to {folder}', { folder: settings.outDir });
   const folders = [...results.folders];
   const saved = results.converted + results.copied;
-  const files = (n) => `${n.toLocaleString()} ${n === 1 ? 'file' : 'files'}`;
-  if (folders.length === 1 && !results.besideCount) return `Saved ${files(saved)} in ${baseName(folders[0])}`;
-  if (folders.length > 1 && !results.besideCount) return `Saved ${files(saved)} in ${folders.length} new folders beside the originals`;
+  // A second count goes into the sentence whole, with its own plural, as a slot.
+  const newFolders = () => tn(folders.length, '{n} new folder', '{n} new folders');
+  if (folders.length === 1 && !results.besideCount) return tn(saved, 'Saved {n} file in {folder}', 'Saved {n} files in {folder}', { folder: baseName(folders[0]) });
+  if (folders.length > 1 && !results.besideCount) return tn(saved, 'Saved {n} file in {folders} beside the originals', 'Saved {n} files in {folders} beside the originals', { folders: newFolders() });
   if (folders.length) {
     const n = results.besideCount;
-    return `Saved ${files(saved - n)} in ${folders.length === 1 ? baseName(folders[0]) : `${folders.length} new folders`}, ${n.toLocaleString()} next to ${n === 1 ? 'its original' : 'their originals'}`;
+    return tn(saved - n, 'Saved {n} file in {place}, {beside}', 'Saved {n} files in {place}, {beside}', {
+      place: folders.length === 1 ? baseName(folders[0]) : newFolders(),
+      beside: tn(n, '{n} next to its original', '{n} next to their originals'),
+    });
   }
-  return state.folderName ? `Saved next to the originals in ${state.folderName}` : 'Saved next to the originals';
+  return state.folderName ? t('Saved next to the originals in {folder}', { folder: state.folderName }) : t('Saved next to the originals');
+}
+
+// Several counts said in one line: each is a whole phrase of its own, joined
+// the way the window's language joins a short list ("a, b, c" in English).
+function listOf(parts) {
+  try { return new Intl.ListFormat(Kit.lang, { type: 'unit', style: 'short' }).format(parts); } catch (e) { return parts.join(', '); }
 }
 
 function showDone(results, elapsed, settings) {
@@ -459,37 +520,44 @@ function showDone(results, elapsed, settings) {
   // Mixed with damaged photos or skips, the done line counts each kind instead.
   if (!results.stopped && !results.converted && !results.copied && results.unsaved > 0 && !results.unreadable && !results.skipped) {
     const into = settings.outDir ? baseName(settings.outDir) : state.folderName;
-    run.failed(`Just JPEG cannot save ${into ? `to ${into}` : 'next to these photos'}. Choose another folder to save to.`);
+    run.failed(into
+      ? t('Just JPEG cannot save to {folder}. Choose another folder to save to.', { folder: into })
+      : t('Just JPEG cannot save next to these photos. Choose another folder to save to.'));
     return;
   }
 
   // "Done" over nothing converted read as success.
   const saved = results.converted + results.copied;
-  const lead = results.stopped ? 'Stopped.' : saved ? 'Done.' : 'Nothing converted.';
   const bits = [];
-  if (results.converted || results.stopped || !results.copied) bits.push(`${plural(results.converted, 'photo')} converted`);
-  if (results.copied) bits.push(`${results.copied.toLocaleString()} already ${formatName(settings.format)}, copied as they are`);
-  if (results.unreadable) bits.push(`${results.unreadable.toLocaleString()} could not be read`);
-  if (results.unsaved) bits.push(`${results.unsaved.toLocaleString()} could not be saved`);
-  if (results.skipped) bits.push(`${results.skipped.toLocaleString()} skipped`);
+  if (results.converted || results.stopped || !results.copied) bits.push(tn(results.converted, '{n} photo converted', '{n} photos converted'));
+  if (results.copied) bits.push(tn(results.copied, '{n} already {format}, copied as it is', '{n} already {format}, copied as they are', { format: formatName(settings.format) }));
+  if (results.unreadable) bits.push(tn(results.unreadable, '{n} could not be read', '{n} could not be read'));
+  if (results.unsaved) bits.push(tn(results.unsaved, '{n} could not be saved', '{n} could not be saved'));
+  if (results.skipped) bits.push(tn(results.skipped, '{n} skipped', '{n} skipped'));
+  const counts = listOf(bits);
+  const title = results.stopped ? t('Stopped. {counts}', { counts })
+    : saved ? t('Done. {counts}', { counts })
+      : t('Nothing converted. {counts}', { counts });
 
   let where = saved ? savedWhere(settings, results) : '';
   if (results.skipReasons.has('exists') || results.skipReasons.has('original')) {
-    where += `${where ? '. ' : ''}To convert the skipped ones too, choose "Keep both" under "If a file already exists", or another folder to save to.`;
+    // The setting and its choice are named in the words the settings show.
+    const hint = t('To convert the skipped ones too, choose "{choice}" under "{setting}", or another folder to save to.', { choice: t('Keep both'), setting: t('If a file already exists') });
+    where = where ? t('{saved}. {hint}', { saved: where, hint }) : hint;
   }
 
   const oneFolder = results.folders.size === 1 && !results.besideCount && !settings.outDir;
   run.done({
-    title: `${lead} ${bits.join(', ')}`.trim(),
+    title,
     detail: results.converted
-      ? `${formatBytes(results.bytesOut)} of ${formatName(settings.format)} in ${formatDuration(elapsed)}`
+      ? t('{size} of {format} in {time}', { size: formatBytes(results.bytesOut), format: formatName(settings.format), time: formatDuration(elapsed) })
       : '',
     where,
     // Nothing written, nothing to show; stopped or nothing converted did not
     // get all the way.
     reveal: !!results.firstOutput,
     // When they all went into one new folder, the button shows the folder.
-    revealLabel: oneFolder ? 'Show me the folder' : 'Show me the file',
+    revealLabel: oneFolder ? t('Show me the folder') : t('Show me the file'),
     tone: results.stopped || !saved ? 'over' : '',
   });
   $('run').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
@@ -505,23 +573,26 @@ function startConvert() {
     // run could not be set up) lands here, with Try again. The queue painted
     // for the run goes: its half-run rows would sit under the failure.
     run.queue([]);
-    run.failed(`The photos could not be converted: ${plainError(err)}`);
+    run.failed(t('The photos could not be converted: {reason}', { reason: plainError(err) }));
     updatePlanNote();
   });
 }
 
 // ----------------------------------------------------------------- wiring ---
 
-const SAY_DROP = 'Drop photos or a folder to convert';
+const SAY_DROP = t('Drop photos or a folder to convert');
 const HOW_IT_WORKS = 'https://ponderdev.com/tools/just-jpeg/how-it-works';
 
 function resetToStart() {
   if (state.running) return;
+  familyHint.clear();
   state.files = [];
   state.folderName = null;
   state.outputDir = null;
   state.results = null;
-  setOutputLabel('Next to each original');
+  state.inputs = [];
+  state.lastRun = null;
+  setOutputLabel(t('Next to each original'));
   updateOutputButtons();
   $('where-field').hidden = true;
   // A new batch starts from the usual settings, not the last one's, so nothing
@@ -545,13 +616,13 @@ function wire() {
   start = Kit.start($('start'), {
     name: 'Just JPEG',
     version: window.ponder.version,
-    line: 'Turns photos from any camera into JPEG.',
+    line: t('Turns photos from any camera into JPEG.'),
     icon: 'photos',
-    say: 'Drop your photos or a folder here',
+    say: t('Drop your photos or a folder here'),
     choose: CHOOSE_LABEL,
-    also: window.ponder.folderButton ? { label: 'Choose a folder', onClick: pickFolderAndAdd, change: 'Change folder' } : null,
-    changeLabel: 'Change photos',
-    takes: 'HEIC, HEIF, DNG and camera RAW, plus JPEG, PNG, TIFF and WebP',
+    also: window.ponder.folderButton ? { label: t('Choose a folder'), onClick: pickFolderAndAdd, change: t('Change folder') } : null,
+    changeLabel: t('Change photos'),
+    takes: t('HEIC, HEIF, DNG and camera RAW, plus JPEG, PNG, TIFF and WebP'),
     onChoose: pickAndAdd,
     // Use it with your assistant: the tool's own SKILL.md, and what a skill is.
     skill: {
@@ -565,6 +636,7 @@ function wire() {
   start.buttons.change.id = 'btn-change';
   if (start.buttons.also) start.buttons.also.id = 'btn-choose-folder';
   if (start.buttons.changeAlso) start.buttons.changeAlso.id = 'btn-change-folder';
+  familyHint = Kit.hint($('family-hint'), { open: (id) => window.ponder.openSibling(id) });
 
   // Without this the window just navigates to the dropped file.
   // Not while a run goes: there is no veil and no drop then (the cursor shows
@@ -579,7 +651,7 @@ function wire() {
   window.addEventListener('drop', (e) => {
     e.preventDefault();
     if (state.running && e.dataTransfer && [...e.dataTransfer.types].includes('Files')) {
-      $('plan-note').textContent = 'Wait for this run to finish first.';
+      $('plan-note').textContent = t('Wait for this run to finish first.');
     }
   });
 
@@ -638,9 +710,73 @@ function wire() {
   $('btn-convert').addEventListener('click', startConvert);
 }
 
+// ------------------------------------------------- across a language switch ---
+
+/*
+ * Picking another language reloads the window, which would drop what is on
+ * screen. Told just before, this keeps what was chosen (the photos as what
+ * was dropped or picked, the settings) and the results of a finished run,
+ * once, for the page that loads next to put back in the new language. Photos
+ * are not trusted from here: they go back through addPaths, the way a drop
+ * does, so main scans them again. The queue's own notes are said in the old
+ * language, so they are not kept; the counts and where the files went are.
+ */
+function keepForSwitch() {
+  if (state.running || !state.files.length || !state.inputs.length) return;
+  const r = state.results;
+  const last = state.lastRun;
+  carried.set('carry', {
+    inputs: state.inputs,
+    outputDir: state.outputDir,
+    format: format.get(),
+    quality: $('quality').value,
+    size: $('size').value,
+    existing: $('existing').value,
+    keepMetadata: $('keep-metadata').checked,
+    keepDate: $('keep-date').checked,
+    maxQuality: $('max-quality').checked,
+    result: r && last ? {
+      elapsed: last.elapsed,
+      settings: last.settings,
+      results: { ...r, skipReasons: [...r.skipReasons], folders: [...r.folders] },
+    } : null,
+  });
+}
+
+async function restore() {
+  const carry = carried.get('carry');
+  carried.set('carry', {});
+  if (!carry || !Array.isArray(carry.inputs) || !carry.inputs.length) return;
+  try {
+    await addPaths(carry.inputs.map(String));
+    if (!state.files.length) { start.error(''); return; }
+    if (typeof carry.outputDir === 'string' && carry.outputDir) state.outputDir = carry.outputDir;
+    if (carry.format === 'png' || carry.format === 'jpeg') format.set(carry.format);
+    const quality = Number(carry.quality);
+    if (quality >= 1 && quality <= 100) { $('quality').value = String(quality); $('quality-value').textContent = String(quality); }
+    if ([...$('size').options].some((o) => o.value === String(carry.size))) $('size').value = String(carry.size);
+    if ([...$('existing').options].some((o) => o.value === carry.existing)) $('existing').value = carry.existing;
+    $('keep-metadata').checked = carry.keepMetadata !== false;
+    $('keep-date').checked = carry.keepDate !== false;
+    $('max-quality').checked = carry.maxQuality === true;
+    updateWhere();
+    updateFormatHint();
+    updatePlanNote();
+    const done = carry.result;
+    if (done && done.results && !state.running) {
+      const r = done.results;
+      state.results = { ...r, skipReasons: new Set(r.skipReasons), folders: new Set(r.folders) };
+      state.lastRun = { elapsed: Number(done.elapsed) || 0, settings: done.settings };
+      showDone(state.results, state.lastRun.elapsed, done.settings);
+      updatePlanNote();
+    }
+  } catch (err) { /* nothing to put back; the start screen is there */ }
+}
+
 (async function boot() {
   wire();
   const info = await window.ponder.info();
   state.cores = info.cores;
   document.title = `Just JPEG ${Kit.versionLabel(info.version)}`;
+  await restore();
 })();
