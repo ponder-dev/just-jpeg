@@ -3,8 +3,8 @@
     "language": "German",
     "machine": true,
     "model": "claude-opus-5-5",
-    "date": "2026-11-24",
-    "run": 18,
+    "date": "2026-12-08",
+    "run": 63,
     "glossary": 2,
     "note": "Machine translated, checked back by a second reading. Corrections welcome."
   },
@@ -69,6 +69,7 @@
   "Just JPEG cannot save to {folder}. Choose another folder to save to.": "Just JPEG kann nicht in {folder} speichern. Wählen Sie einen anderen Speicherordner.",
   "Just JPEG converts photos. To make a video small enough to send, try Just Fits.": "Just JPEG konvertiert Fotos. Um ein Video klein genug zum Versenden zu machen, probieren Sie Just Fits.",
   "Just JPEG on the web": "Just JPEG im Web",
+  "Keep": "Beibehalten",
   "Keep both": "Beide behalten",
   "Keep original size": "Originalgröße beibehalten",
   "Keep photo details (date, camera, location)": "Fotodetails behalten (Datum, Kamera, Ort)",

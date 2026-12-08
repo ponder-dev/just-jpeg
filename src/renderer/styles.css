@@ -1,0 +1,95 @@
+/*
+ * The settings show as one plain panel while they all fit (Kit.tabs hides its
+ * row then) and go into tabs when they do not: a short window, larger type.
+ * A panel's fields sit side by side either way, so the tabs, or the whole
+ * panel, and the main button under them, show whole in the window at its
+ * opening size and at its smallest height. Nothing here scrolls.
+ */
+#panel-convert,
+#panel-save {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  column-gap: var(--space-5);
+}
+#panel-convert[hidden],
+#panel-save[hidden] { display: none; }
+#panel-convert > div,
+#panel-save > div { border-bottom: none; min-width: 0; }
+#panel-convert > div:first-child { grid-row: 1 / span 2; }
+#panel-convert > #field-quality { grid-column: 2; grid-row: 1; padding-bottom: 0; }
+#panel-convert > div:last-child { grid-column: 2; grid-row: 2; }
+/* Under PNG there is no quality line: the highest-quality tick rises into its place. */
+#panel-convert > #field-quality[hidden] + div { grid-row: 1; }
+
+/* A short window: the panels, the tab row, the estimate line and the run's
+   part give up a little of their air, so each tab and the main button show
+   whole with room to spare (a platform with larger type needs about 30 px
+   more than the Mac). */
+@media (max-height: 700px) {
+  #panel-convert,
+  #panel-size,
+  #panel-save,
+  #panel-keep { padding-top: 0; padding-bottom: 0; }
+  #panel-convert > div,
+  #panel-size > div,
+  #panel-save > div,
+  #panel-keep > div { padding-top: var(--space-2); padding-bottom: var(--space-2); }
+  #panel-save > div { padding-top: var(--space-1); padding-bottom: var(--space-1); }
+  #side-tabs { margin-bottom: 0; }
+  #side-tabs button { padding-top: 4px; padding-bottom: 4px; }
+  #plan-note { margin-top: var(--space-1); margin-bottom: 0; }
+  #run { margin-top: 0; }
+  #run > section { margin-top: var(--space-1); }
+  #run > section:last-child { padding-top: var(--space-2); padding-bottom: var(--space-2); }
+  #run > section > div:last-child { margin-top: var(--space-2); }
+  #hint-format { margin-top: var(--space-1); }
+  /* the done card is the third part of the run */
+  #run > section:nth-child(3) { padding-top: var(--space-2); padding-bottom: var(--space-2); }
+  #run > section:nth-child(3) > p + p { margin-top: 1px; }
+  #run > section:nth-child(3) > div:last-child { margin-top: 6px; }
+  #run-queue { max-height: 26px; margin-top: 2px; }
+  /* Linux's taller type: the Save tab's hint sits a little closer. */
+  #where-hint { margin-top: 2px; line-height: 1.3; }
+  #run ol { padding-top: 0; padding-bottom: 0; }
+  #run li { padding-top: 3px; padding-bottom: 3px; }
+  #run p + p { margin-top: 2px; }
+}
+
+/* One plain panel (the tab row is hidden): the cards sit two to a row where
+   their fields are short, so all four and the main button stay in the window
+   at its opening size with room for Linux's larger type. */
+#start.landed ~ .after-file:has(> #side-tabs[hidden]) {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  column-gap: var(--space-3);
+  align-content: start;
+}
+.after-file:has(> #side-tabs[hidden]) > * { grid-column: 1 / -1; }
+#side-tabs[hidden] ~ #panel-convert { grid-row: 1; }
+#side-tabs[hidden] ~ #panel-size { grid-column: 1; grid-row: 2; }
+#side-tabs[hidden] ~ #panel-keep { grid-column: 2; grid-row: 2; }
+#side-tabs[hidden] ~ #panel-save { grid-row: 3; grid-template-columns: 2fr 1fr; }
+#side-tabs[hidden] ~ #plan-note { grid-row: 4; margin-top: 2px; margin-bottom: 6px; }
+#side-tabs[hidden] ~ #btn-convert { grid-row: 5; }
+#side-tabs[hidden] ~ #run { grid-row: 6; }
+#side-tabs[hidden] ~ #panel-convert,
+#side-tabs[hidden] ~ #panel-size,
+#side-tabs[hidden] ~ #panel-save,
+#side-tabs[hidden] ~ #panel-keep { margin-bottom: 4px; padding-top: 0; padding-bottom: 0; }
+#side-tabs[hidden] ~ #panel-convert > div,
+#side-tabs[hidden] ~ #panel-size > div,
+#side-tabs[hidden] ~ #panel-save > div,
+#side-tabs[hidden] ~ #panel-keep > div { padding-top: 4px; padding-bottom: 4px; }
+#side-tabs[hidden] ~ #panel-convert > div > label,
+#side-tabs[hidden] ~ #panel-convert > div > #label-format,
+#side-tabs[hidden] ~ #panel-size > div > label,
+#side-tabs[hidden] ~ #panel-save > div > label { margin-bottom: 4px; }
+#side-tabs[hidden] ~ #panel-convert p,
+#side-tabs[hidden] ~ #panel-size p,
+#side-tabs[hidden] ~ #panel-save p { margin-top: 2px; line-height: 1.3; }
+#side-tabs[hidden] ~ #panel-keep > div { display: grid; gap: 6px; align-content: start; }
+#side-tabs[hidden] ~ #panel-keep label { margin: 0; }
+
+/* The run's card is scrolled into view when a run starts and ends; the footer
+   stands over the foot of the page, so the card stops above it. */
+#run { scroll-margin-bottom: 56px; }

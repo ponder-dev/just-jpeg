@@ -1,6 +1,6 @@
 ---
 name: justjpeg
-description: Convert iPhone HEIC photos (and HEIF, AVIF, WEBP, TIFF, PNG, JPEG) to JPEG or PNG with Just JPEG (`justjpeg`), PonderDev's free command line and app, one file or thousands at a time, keeping the date and camera details. Use when the user wants to open, share, upload or edit photos in a format something won't take: "convert these HEIC files to JPG", "my iPhone photos won't open", "turn this folder of HEICs into JPEGs", "make these webp files PNG", "shrink these photos to 2000 pixels", "strip the location from these photos". Runs entirely on the user's machine. Covers checking it's installed, building the command, reading its JSON result, and reporting back.
+description: "Convert iPhone HEIC photos (and HEIF, AVIF, WEBP, TIFF, PNG, JPEG) to JPEG or PNG with Just JPEG (`justjpeg`), PonderDev's free command line and app, one file or thousands at a time, keeping the date and camera details. Use when the user wants to open, share, upload or edit photos in a format something won't take: \"convert these HEIC files to JPG\", \"my iPhone photos won't open\", \"turn this folder of HEICs into JPEGs\", \"make these webp files PNG\", \"shrink these photos to 2000 pixels\", \"strip the location from these photos\". Runs entirely on the user's machine. Covers checking it's installed, building the command, reading its JSON result, and reporting back."
 ---
 
 # Converting photos with Just JPEG

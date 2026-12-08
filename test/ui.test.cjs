@@ -142,7 +142,7 @@ app.whenReady().then(async () => {
   check(await js("document.getElementById('plan-note').textContent") === '', 'the estimate gives way to the run');
   await until("document.getElementById('run').dataset.state !== 'working'", 120, 'the run to end');
   check(await runState() === 'done', 'the run ends done', await runState());
-  check(await shown('.after-file .k-section'), 'the settings stay on screen after the run');
+  check(await shown('#btn-convert') && !(await js("!!document.querySelector('#side-tabs [data-value=\"k-run\"]')")), 'the main button stays on screen after the run and there is no run tab');
   const title = await js("document.querySelector('#run .k-run-done-title').textContent");
   check(title === 'Done. 2 photos converted, 1 could not be read', 'the done line counts what was converted and what failed', title);
   check(/^[\d.]+ (KB|MB) of JPEG in \d+ seconds?$/.test(await js("document.querySelector('#run .k-run-done-detail').textContent")), 'the done line says how much and how long');
@@ -209,7 +209,8 @@ app.whenReady().then(async () => {
   await until("document.getElementById('plan-note').textContent.startsWith('Replaced')", 10, 'the replaced note');
   check(/^Replaced the 2 photos from before\. Roughly /.test(await js("document.getElementById('plan-note').textContent")), 'a drop on the settings says it replaced the photos', await js("document.getElementById('plan-note').textContent"));
 
-  // Save to: a chosen folder, and the way back to the default.
+  // Save to: a chosen folder, and the way back to the default (in the Save tab).
+  await js("!document.getElementById('side-tabs').hidden && document.querySelector('#side-tabs [data-value=\"save\"]').click()");
   check(!(await shown('#btn-output-clear')), 'no way back while no folder is chosen');
   await js("document.getElementById('btn-output').click()");
   await until("document.getElementById('output-label').textContent === " + JSON.stringify(OUT), 10, 'the chosen folder');

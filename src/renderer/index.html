@@ -6,6 +6,7 @@
         content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; worker-src 'self' blob:; connect-src 'self' blob: data:;" />
   <title>Just JPEG</title>
   <link rel="stylesheet" href="kit/kit.css" />
+  <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
   <div class="titlebar"></div>
@@ -20,7 +21,8 @@
 
       <!-- Everything below comes in once photos are in -->
       <div class="after-file">
-        <section class="k-section">
+        <div id="side-tabs" class="k-settings-tabs"></div>
+        <section class="k-section" id="panel-convert">
           <div class="k-field">
             <div class="k-label" id="label-format" data-t>Convert to</div>
             <div id="seg-format" aria-labelledby="label-format"></div>
@@ -34,6 +36,15 @@
           </div>
 
           <div class="k-field">
+            <label class="k-check">
+              <input type="checkbox" id="max-quality" />
+              <span><span data-t>Highest quality, full colour detail</span> <span class="muted" data-t>(slower, bigger files)</span></span>
+            </label>
+          </div>
+        </section>
+
+        <section class="k-section" id="panel-size" hidden>
+          <div class="k-field">
             <label for="size" data-t>Size</label>
             <select id="size">
               <option value="0" data-t>Keep original size</option>
@@ -43,7 +54,9 @@
             </select>
             <p class="hint" data-t>Shrinking makes files much smaller for email and the web.</p>
           </div>
+        </section>
 
+        <section class="k-section" id="panel-save" hidden>
           <div class="k-field">
             <div class="k-label" data-t>Save to</div>
             <div class="k-dest">
@@ -67,6 +80,9 @@
             </select>
           </div>
 
+        </section>
+
+        <section class="k-section" id="panel-keep" hidden>
           <div class="k-field">
             <label class="k-check" id="keep-metadata-label">
               <input type="checkbox" id="keep-metadata" checked />
@@ -75,10 +91,6 @@
             <label class="k-check">
               <input type="checkbox" id="keep-date" checked />
               <span data-t>Keep the original file date</span>
-            </label>
-            <label class="k-check">
-              <input type="checkbox" id="max-quality" />
-              <span><span data-t>Highest quality, full colour detail</span> <span class="muted" data-t>(slower, bigger files)</span></span>
             </label>
           </div>
         </section>

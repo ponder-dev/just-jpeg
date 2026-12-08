@@ -11,6 +11,7 @@ process.env.KIT_NO_EXTERNAL = '1';   // never the person's real browser: the kit
  */
 
 const { app, BrowserWindow, dialog } = require('electron');
+const { fitCheck } = require('../src/kit/window.cjs');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -43,6 +44,7 @@ dialog.showOpenDialog = async (...args) => {
 require('../app/main.cjs');
 if (!require('electron').shell.openExternal.kitGuard) throw new Error('shell.openExternal is not guarded, so a click in this test could open the real browser (KIT_NO_EXTERNAL and the kit guard in src/kit/window.cjs)');
 
+const shots = process.argv[2];
 let failures = 0;
 function check(ok, what, got) {
   if (!ok) failures++;
@@ -215,27 +217,25 @@ app.whenReady().then(async () => {
   check(await text('#start .k-file-name') === 'Holiday', 'a dropped folder comes in by its name', await text('#start .k-file-name'));
   const facts = await text('#start .k-file-facts');
   check(/^3 photos · /.test(facts), 'only its photos count: not the note, the ._ file or an earlier results folder', facts);
+  await js("!document.getElementById('side-tabs').hidden && document.querySelector('#side-tabs [data-value=\"save\"]').click()");
   check(await shown('#where-field'), 'Save next to the originals instead is offered with a folder in');
+  await js("!document.getElementById('side-tabs').hidden && document.querySelector('#side-tabs [data-value=\"convert\"]').click()");
   check(await js("document.getElementById('beside').checked") === false, 'and it is off by default');
   check(await text('#output-label') === 'In a new folder beside the original', 'Save to says a new folder', await text('#output-label'));
   check(/Holiday \(JPEG\)/.test(await text('#where-hint')), 'the hint says where they go otherwise', await text('#where-hint'));
 
-  // A short window (an 800x600 screen leaves about 520 for the page): the
-  // settings run past the fold, and Convert stays in view at the foot instead
-  // of going below it (decided 2026-11-20).
+  // The smallest height the window allows (560): the settings sit in tabs,
+  // nothing runs past the fold, and Convert stays in view.
   {
     const was = win.getContentSize();
-    const least = win.getMinimumSize();
-    win.setMinimumSize(320, 320);
-    win.setContentSize(720, 520);
+    win.setContentSize(720, 560);
     await new Promise((r) => setTimeout(r, 400));
     const small = await js(`(() => { const app = document.getElementById('app');
       const b = document.getElementById('btn-convert').getBoundingClientRect();
       return { bottom: Math.round(b.bottom), top: Math.round(b.top), view: Math.round(Math.min(innerHeight, app.getBoundingClientRect().bottom)), scrolls: app.scrollHeight > app.clientHeight }; })()`);
-    win.setMinimumSize(...least);
     win.setContentSize(...was);
     await new Promise((r) => setTimeout(r, 300));
-    check(small.scrolls, 'a short window makes the settings run past the fold', small);
+    check(!small.scrolls, 'at the smallest height nothing runs past the fold: the settings are in tabs', small);
     check(small.bottom <= small.view && small.top >= 0, 'in a short window Convert stays in view', small);
   }
 
@@ -368,6 +368,89 @@ app.whenReady().then(async () => {
   await drop(path.join(live, 'IMG_0001.png'), path.join(live, 'IMG_0001.MOV'));
   await new Promise((r) => setTimeout(r, 300));
   check(!(await shown('#family-hint')), 'a Live Photo\'s .MOV beside its photo points to no sibling');
+
+  // The settings never scroll out of sight: with a photo in, the settings show as
+  // one plain panel at the opening size (tabs only when they do not fit) and the
+  // main button is in view; at the smallest height they are tabs. Both again once a
+  // run has finished (its card sits under the main button, in view).
+  const SIZE = [720, 820];
+  // A platform with larger type (Linux) needs more room, so the Mac keeps it
+  // spare; Linux and Windows only have to fit.
+  const SPARE_OPEN = process.platform === 'darwin' ? 90 : 0;
+  const SPARE_SMALL = process.platform === 'darwin' ? 30 : 0;
+  const MIN_HEIGHT = 560;
+  const sizes = [SIZE, [SIZE[0], MIN_HEIGHT]];
+  const roomy = [[SIZE[0], SIZE[1] - SPARE_OPEN], [SIZE[0], MIN_HEIGHT - SPARE_SMALL]];
+  const settle = () => new Promise((r) => setTimeout(r, 400));
+  const leastWas = win.getMinimumSize();
+  win.setMinimumSize(0, 0);
+  await drop(path.join(single, 'one.png'));
+  await js("document.getElementById('where-field').hidden = false");
+  win.setContentSize(SIZE[0], SIZE[1] - SPARE_OPEN);
+  await settle();
+  const plain = await js(`(() => { const row = document.getElementById('side-tabs'); const shown = (id) => { const r = document.getElementById(id).getBoundingClientRect(); return r.width > 0 && r.height > 0; };
+    return { rowHidden: row.hidden || row.getBoundingClientRect().height === 0, panels: ['panel-convert', 'panel-size', 'panel-save', 'panel-keep'].map(shown) }; })()`);
+  check(plain.rowHidden && plain.panels.every(Boolean), 'at the opening size the settings are one plain panel: no tab row, every panel showing', plain);
+  const fit = await fitCheck(win, roomy);
+  check(fit.length === 0, 'with a photo in, the settings and the main button fit at the opening size (with room for larger type) and at the smallest height', fit);
+  win.setContentSize(SIZE[0], MIN_HEIGHT);
+  await settle();
+  const tabNames = await js("[...document.querySelectorAll('#side-tabs [role=tab]')].filter((b) => b.getBoundingClientRect().width > 0).map((b) => b.dataset.value)");
+  check(tabNames.join() === 'convert,size,save,keep', 'at the smallest height the settings are four tabs: convert, size, save and keep', tabNames);
+  win.setContentSize(SIZE[0], SIZE[1]);
+  await settle();
+  const shoot = async (label) => {
+    if (!shots) return;
+    fs.mkdirSync(shots, { recursive: true });
+    for (const [w, h] of sizes) {
+      win.setContentSize(w, h);
+      await settle();
+      fs.writeFileSync(path.join(shots, `${label}-${w}x${h}.png`), (await win.webContents.capturePage()).toPNG());
+    }
+    win.setContentSize(SIZE[0], SIZE[1]);
+    await settle();
+  };
+  // A run at each size, as a person would meet it: the tool scrolls the card
+  // into view when the run ends, so under the main button and wholly above the footer.
+  let fresh = 0;
+  const runAt = async (what, drops) => {
+    for (const [w, h] of sizes) {
+      win.setContentSize(w, h);
+      await settle();
+      await drops();
+      await convert();
+      await new Promise((r) => setTimeout(r, 1200));
+      const gone = await js("!document.querySelector('#side-tabs [data-value=\"k-run\"]') && !document.querySelector('.k-run-away')");
+      check(gone, `${what}: there is no run tab at ${w}x${h}`);
+      const where = await js(`(() => { const c = document.querySelector('#run .k-run-done'); const b = document.getElementById('btn-convert').getBoundingClientRect();
+        const r = c && c.getBoundingClientRect(); const f = document.getElementById('footer').getBoundingClientRect();
+        return { cardTop: r && Math.round(r.top), cardBottom: r && Math.round(r.bottom), footerTop: Math.round(f.top), below: !!r && r.top >= b.bottom - 1 }; })()`);
+      check(where.cardTop !== null && where.below && where.cardBottom <= where.footerTop + 1, `${what}: the done card sits under the main button, wholly in view, at ${w}x${h}`, where);
+      if (shots) { fs.mkdirSync(shots, { recursive: true }); fs.writeFileSync(path.join(shots, `${what.split(' ')[0]}-${w}x${h}.png`), (await win.webContents.capturePage()).toPNG()); }
+      const fitRun = await fitCheck(win, [[w, h - (h === SIZE[1] ? SPARE_OPEN : SPARE_SMALL)]]);
+      check(fitRun.length === 0, `${what}: the settings and the main button fit at ${w}x${h}`, fitRun);
+      await startAgain();
+    }
+    win.setContentSize(SIZE[0], SIZE[1]);
+    await settle();
+  };
+  await shoot('photo');
+  await runAt('done', async () => { const f = path.join(ROOT, 'Fresh', `p${++fresh}.png`); photo(f); await drop(f); });
+  // After a folder run the queue list stays above the done card: a real run of
+  // a folder of a dozen photos. The list may scroll in its own box (it says so);
+  // the card, its buttons and every setting may not.
+  const many = path.join(ROOT, 'Many');
+  for (let i = 1; i <= 12; i++) photo(many, `IMG_${4400 + i}.png`);
+  await runAt('folder run', async () => { await drop(many); });
+  await drop(many);
+  await convert();
+  await new Promise((r) => setTimeout(r, 800));
+  const rowCount = await js("document.querySelectorAll('#run .k-run-queue li').length");
+  check(rowCount >= 4, 'a folder run leaves its queue of several rows above the done card', rowCount);
+  const cut = await js("(() => { const q = document.querySelector('#run .k-run-queue'); return { scrolls: q ? q.hasAttribute('data-k-scrolls') : null, high: q ? q.getBoundingClientRect().height : 0 }; })()");
+  check(cut.scrolls === true, 'the queue box says it scrolls', cut);
+  win.setMinimumSize(...leastWas);
+  await startAgain();
 
   check(problems.length === 0, 'no errors in the page', problems);
   cdp.detach();

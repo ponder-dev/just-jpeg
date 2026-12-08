@@ -47,6 +47,8 @@ const state = {
   lastRun: null,
 };
 
+let sideTab = 'convert';
+let sideTabs;   // Kit.tabs over the settings
 let start;      // Kit.start: the start screen and the file row
 let run;        // Kit.run: working, the queue, done, failed
 let format;     // Kit.segmented: JPEG or PNG
@@ -354,7 +356,7 @@ async function convertAll() {
   paint();
   // Convert sits at the bottom of the settings; bring the run part into view
   // so it is plain that the run started.
-  $('run').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  showRun();
 
   function tick() {
     finished++;
@@ -523,7 +525,7 @@ function showDone(results, elapsed, settings) {
     run.failed(into
       ? t('Just JPEG cannot save to {folder}. Choose another folder to save to.', { folder: into })
       : t('Just JPEG cannot save next to these photos. Choose another folder to save to.'));
-    return;
+    showRun(); return;
   }
 
   // "Done" over nothing converted read as success.
@@ -560,7 +562,7 @@ function showDone(results, elapsed, settings) {
     revealLabel: oneFolder ? t('Show me the folder') : t('Show me the file'),
     tone: results.stopped || !saved ? 'over' : '',
   });
-  $('run').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  showRun();
 }
 
 // What the kit's run part shows: idle, working, done or failed.
@@ -606,6 +608,7 @@ function resetToStart() {
   $('keep-metadata').checked = true;
   $('keep-date').checked = true;
   $('max-quality').checked = false;
+  if (sideTabs) sideTabs.set('convert');
   updateFormatHint();
   run.reset();
   start.reset();
@@ -676,6 +679,10 @@ function wire() {
     onAgain: resetToStart,
     onRetry: startConvert,
   });
+  // The queue is a list of content: it may scroll in its own box, and says so.
+  const queueBox = $('run').querySelector('.k-run-queue');
+  if (queueBox) { queueBox.id = 'run-queue'; queueBox.dataset.kScrolls = ''; }
+
 
   format = Kit.segmented($('seg-format'), [['jpeg', 'JPEG'], ['png', 'PNG']], {
     value: 'jpeg',
@@ -687,6 +694,14 @@ function wire() {
   });
 
   $('max-quality').addEventListener('change', updatePlanNote);
+
+  // The settings in tabs, so each tab and the main button show whole in the
+  // window at its opening size and at its smallest height.
+  sideTabs = Kit.tabs($('side-tabs'), [['convert', t('Convert to')], ['size', t('Size')], ['save', t('Save')], ['keep', t('Keep')]], {
+    value: sideTab,
+    onChange: (v) => { sideTab = v; },
+    panels: { convert: $('panel-convert'), size: $('panel-size'), save: $('panel-save'), keep: $('panel-keep') },
+  });
 
   $('btn-output').addEventListener('click', async () => {
     const dir = await window.ponder.pickOutput();
@@ -735,6 +750,7 @@ function keepForSwitch() {
     keepMetadata: $('keep-metadata').checked,
     keepDate: $('keep-date').checked,
     maxQuality: $('max-quality').checked,
+    tab: sideTab,
     result: r && last ? {
       elapsed: last.elapsed,
       settings: last.settings,
@@ -759,6 +775,7 @@ async function restore() {
     $('keep-metadata').checked = carry.keepMetadata !== false;
     $('keep-date').checked = carry.keepDate !== false;
     $('max-quality').checked = carry.maxQuality === true;
+    if (['convert', 'size', 'save', 'keep'].includes(carry.tab)) sideTabs.set(carry.tab);
     updateWhere();
     updateFormatHint();
     updatePlanNote();
@@ -780,3 +797,12 @@ async function restore() {
   document.title = `Just JPEG ${Kit.versionLabel(info.version)}`;
   await restore();
 })();
+
+// The run's card sits under Convert, which is at the foot of the settings:
+// bring it into view when a run starts and when it ends. Once now and once
+// when the card has finished settling, so it is whole above the footer.
+function showRun() {
+  const go = (behavior) => $('run').scrollIntoView({ block: 'nearest', behavior });
+  go('smooth');
+  setTimeout(() => go('auto'), 450);
+}

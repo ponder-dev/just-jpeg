@@ -3,8 +3,8 @@
     "language": "Japanese",
     "machine": true,
     "model": "claude-opus-5-5",
-    "date": "2026-11-24",
-    "run": 18,
+    "date": "2026-12-08",
+    "run": 63,
     "glossary": 2,
     "note": "Machine translated, checked back by a second reading. Corrections welcome."
   },
@@ -63,6 +63,7 @@
   "Just JPEG cannot save to {folder}. Choose another folder to save to.": "Just JPEGは{folder}に保存できません。別の保存先フォルダを選んでください。",
   "Just JPEG converts photos. To make a video small enough to send, try Just Fits.": "Just JPEGは写真を変換するアプリです。動画を送れるサイズまで小さくするなら、Just Fitsをお試しください。",
   "Just JPEG on the web": "Just JPEGのウェブサイト",
+  "Keep": "保持",
   "Keep both": "両方残す",
   "Keep original size": "元のサイズのまま",
   "Keep photo details (date, camera, location)": "写真の情報を保持（日付、カメラ、位置情報）",
