@@ -93,7 +93,7 @@ test('every sentence a failure can carry is in the window\'s list', () => {
     '{name} is already there',
     'looks like the conversion of {name}, so it was left alone',
   ];
-  for (const sentence of carried) assert.ok(sentence in LIST, `strings/en.json has "${sentence}" (run the workshop's bin/strings)`);
+  for (const sentence of carried) assert.ok(sentence in LIST, `strings/en.json has "${sentence}"`);
 });
 
 test('the command line still prints plain English', () => {

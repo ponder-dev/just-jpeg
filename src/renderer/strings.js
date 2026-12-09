@@ -641,7 +641,7 @@
   "Your chosen folder is used, with the folder's own subfolders inside it.": "Usa a pasta escolhida, mantendo dentro dela as subpastas da pasta original."
  },
  "fr": {
-  "\"{format}\" is not a format this can write.": "Just Caption ne sait pas écrire au format « {format} ».",
+  "\"{format}\" is not a format this can write.": "« {format} » n'est pas un format que cette app peut écrire.",
   "{done} of {total}": "{done} sur {total}",
   "{n} file, {size}|{n} files, {size}": {
    "one": "{n} fichier, {size}",
