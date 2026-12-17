@@ -20,6 +20,8 @@ import { language } from './kit/lang.cjs';
 // A Linux AppImage asks once to be in the applications menu.
 import { offerMenuEntry } from './kit/desktop.cjs';
 import { family } from './kit/family.cjs';
+// Your turn in a flow (CONTRACT.md section 13): the belt opens this window with files handed in.
+import { create as createTurn } from './kit/turn.cjs';
 import strings from './renderer/strings.js';
 
 // This file is always bundled to CommonJS, so __dirname is the app directory.
@@ -62,6 +64,19 @@ useWords(words);
 family({ ipcMain, shell });
 
 let mainWindow = null;
+
+// Opened by a flow for one step, with files handed in (read before the first window is made).
+// The files go in through the same door a dropped file does (fs:scan, from the page), so the
+// handoff only has to say which paths; once Done or Skip is answered the window closes itself
+// (a test keeps it open).
+const beltTurn = createTurn({
+  app, ipcMain, tool: 'justjpeg',
+  admit: (paths) => paths,
+  getWindow: () => mainWindow,
+  afterAnswer: () => { if (!process.env.JUSTJPEG_TEST_OFFSCREEN) setTimeout(() => app.quit(), 1500); },
+});
+// For the window test.
+export const turn = () => beltTurn;
 
 // The folder of the last file chosen, from a dialog or a drop. Windows starts
 // an Open window in Downloads otherwise, which is usually empty.
@@ -262,6 +277,9 @@ ipcMain.handle('fs:read', async (_e, filePath) => {
 // photo.tiff) can never be given the same name, and "Replace it" can never
 // replace IMG_0001.JPG with IMG_0001.HEIC.
 ipcMain.handle('fs:startRun', (_e, sourcePaths, settings) => {
+  // In a flow every result goes into the flow's folder, whatever the page asked for.
+  const flowDir = beltTurn.workDir;
+  if (flowDir) settings = { ...settings, outDir: flowDir, beside: false };
   const files = (sourcePaths || []).map((p) => ({ path: path.resolve(p), from: cameFrom.get(path.resolve(p)) || null }));
   planner = createBatchPlanner({
     path,

@@ -452,6 +452,100 @@ app.whenReady().then(async () => {
   win.setMinimumSize(...leastWas);
   await startAgain();
 
+
+  // Your turn in a flow (CONTRACT.md section 13). The belt opens the window with --belt-turn <handoff.json>:
+  // a handoff that is not understood leaves the start screen alone; a good one loads the photos as if
+  // dropped and shows the bar; the results go into the flow's folder and nothing beside the originals;
+  // Done writes the done file with the outputs, Skip writes skipped.
+  {
+    const belt = require('../app/main.cjs').turn();
+    const bridgeTurn = await js("(() => { const t = window.ponder.turn; return t ? Object.keys(t).sort().join(',') + ':' + Object.values(t).every((f) => typeof f === 'function') : null; })()");
+    check(bridgeTurn === 'answer,current,onTurn:true', 'the bridge has a turn of three functions: answer, current and onTurn', bridgeTurn);
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const flowRoot = path.join(ROOT + '-switch', 'flow');
+    const run = path.join(flowRoot, 'run');
+    const input = path.join(flowRoot, 'in');
+    photo(input, 'a.png');
+    photo(input, 'b.png');
+    const files = [path.join(input, 'a.png'), path.join(input, 'b.png')];
+    const handoff = (n, extra = {}) => {
+      const work = path.join(run, `turn-${n}`);
+      fs.mkdirSync(work, { recursive: true });
+      const h = { schema: 'ponderdev.turn/1', flow: 'Photos for the web', step: n, of: 4, tool: 'justjpeg', files, address: null, args: [],
+        workDir: work, done: path.join(run, `turn-${n}.done.json`), rest: [{ tool: 'justfits', mode: 'auto' }, { tool: 'justzip', mode: 'turn' }], ...extra };
+      const file = path.join(run, `turn-${n}.json`);
+      fs.writeFileSync(file, JSON.stringify(h));
+      return { h, file };
+    };
+    const reopen = async () => { await win.loadFile(path.join(__dirname, '..', 'app', 'renderer', 'index.html')); await wait(800); };
+    const bar = () => js(`(() => { const b = document.querySelector('.k-turn'); if (!b || b.hidden) return null;
+      return { where: b.querySelector('.k-turn-where').textContent, next: b.querySelector('.k-turn-next').textContent,
+        done: b.querySelector('.k-turn-done').disabled, skip: b.querySelector('.k-turn-skip').disabled, actions: !b.querySelector('.k-turn-actions').hidden,
+        high: Math.round(b.getBoundingClientRect().height) }; })()`);
+    try {
+      // 1. Not understood: the app starts as it always did.
+      const bad = handoff(1, { schema: 'ponderdev.turn/9' });
+      check(!belt.take(['app', '--belt-turn', bad.file]), 'a handoff with another schema is not taken');
+      check(!belt.take(['app', '--belt-turn', path.join(run, 'nothing.json')]), 'a handoff that is not there is not taken');
+      check(!belt.take(['app', '--belt-turn']), 'a flag with no file is not taken');
+      await reopen();
+      check((await bar()) === null, 'a handoff that was not understood shows no bar');
+      check(await js("!document.getElementById('start').classList.contains('landed')"), 'a handoff that was not understood leaves the start screen');
+      check(belt.outputFor('x.jpg') === null, 'a handoff that was not understood offers no folder');
+
+      // 2. A good one: loaded as if dropped, the bar says where this is, results go to the flow's folder.
+      const one = handoff(2);
+      check(belt.take(['app', '--belt-turn', one.file]), 'a good handoff is taken');
+      await reopen();
+      await until("document.getElementById('start').classList.contains('landed')", 20, 'the handed photos to land');
+      check(await text('#start .k-file-name') === '2 photos', 'the handed photos land as if dropped', await text('#start .k-file-name'));
+      let b = await bar();
+      check(!!b && b.where === 'Step 2 of 4 in Photos for the web' && b.next === 'Next: Just Fits, then 1 more step', 'the bar says where this is and what comes next', b);
+      check(!!b && b.done && b.actions, 'Done is asleep before there is a result', b);
+      check(!!b && b.high <= 40, 'the bar is one slim strip', b);
+      check(await text('#output-label') === one.h.workDir, 'the Save line shows the flow\'s folder', await text('#output-label'));
+      // The bar costs the window nothing, at the opening size and at the smallest height, and the bar itself fits at the narrowest.
+      win.setMinimumSize(0, 0);
+      win.setContentSize(SIZE[0], SIZE[1] - SPARE_OPEN);
+      await settle();
+      const flowFit = await fitCheck(win, roomy);
+      check(flowFit.length === 0, 'in a flow the settings and the main button fit at the opening size and at the smallest height', flowFit);
+      const narrow = (await fitCheck(win, [[leastWas[0], leastWas[1]]])).filter((p) => /flow bar/.test(p));
+      check(narrow.length === 0, 'in a flow the bar fits at the smallest window', narrow);
+      win.setContentSize(SIZE[0], SIZE[1]);
+      win.setMinimumSize(...leastWas);
+      await settle();
+      await convert();
+      const made = names(one.h.workDir);
+      check(made.join() === 'a.jpg,b.jpg', 'the results land in the flow\'s folder', made);
+      check(names(input).join() === 'a.png,b.png', 'nothing is written beside the originals', names(input));
+      b = await bar();
+      check(!!b && !b.done, 'Done wakes up after the run', b);
+      check(!fs.existsSync(one.h.done), 'the done file is not written before Done is pressed');
+      await js("document.querySelector('.k-turn-done').click()");
+      await until("/carries on/.test(document.querySelector('.k-turn-next').textContent)", 10, 'the bar to say the flow carries on');
+      const o = fs.existsSync(one.h.done) ? JSON.parse(fs.readFileSync(one.h.done, 'utf8')) : null;
+      check(!!o && o.schema === 'ponderdev.turn-done/1' && o.status === 'done' && o.outputs.length === 2 && o.outputs.every((p) => p.startsWith(fs.realpathSync(one.h.workDir))), 'Done writes the done file with both results', o);
+      check(!fs.readdirSync(run).some((f) => f.endsWith('.tmp')), 'no .tmp file is left by the done file');
+      check(!belt.active, 'the turn is closed after Done');
+
+      // 3. Skip: nothing carried, nothing left in the folder.
+      const two = handoff(3);
+      check(belt.take(['app', '--belt-turn', two.file]), 'a second handoff is taken');
+      await reopen();
+      await until("document.getElementById('start').classList.contains('landed')", 20, 'the second handoff to land');
+      b = await bar();
+      check(!!b && b.where === 'Step 3 of 4 in Photos for the web', 'the second bar says its step', b);
+      await js("document.querySelector('.k-turn-skip').click()");
+      await until("/carries on/.test(document.querySelector('.k-turn-next').textContent)", 10, 'Skip to say the flow carries on');
+      const sk = fs.existsSync(two.h.done) ? JSON.parse(fs.readFileSync(two.h.done, 'utf8')) : null;
+      check(!!sk && sk.status === 'skipped' && sk.outputs.length === 0, 'Skip writes skipped with no outputs', sk);
+      check(names(two.h.workDir).length === 0, 'a skipped step leaves nothing in the flow\'s folder', names(two.h.workDir));
+    } catch (err) {
+      check(false, 'your turn in a flow: ' + err.message);
+    }
+  }
+
   check(problems.length === 0, 'no errors in the page', problems);
   cdp.detach();
   console.log(`\n  ${failures ? `${failures} FAILED` : 'all passed'}\n`);

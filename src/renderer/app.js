@@ -327,7 +327,7 @@ async function convertAll() {
 
   // One mark per file: waiting, working, done or failed, with a reason.
   const marks = files.map(() => ({ state: 'waiting' }));
-  const results = { converted: 0, skipped: 0, failed: 0, unreadable: 0, unsaved: 0, skipReasons: new Set(), copied: 0, bytesOut: 0, firstOutput: null, folders: new Set(), besideCount: 0 };
+  const results = { converted: 0, skipped: 0, failed: 0, unreadable: 0, unsaved: 0, skipReasons: new Set(), copied: 0, bytesOut: 0, firstOutput: null, folders: new Set(), besideCount: 0, outputs: [] };
 
   let next = 0;
   let finished = 0;
@@ -389,6 +389,7 @@ async function convertAll() {
         throw failure(plainError(err), 'save');
       }
       results.copied++;
+      results.outputs.push(plan.path);
       results.folders.add(plan.folder);
       if (!results.firstOutput) results.firstOutput = plan.path;
       return { skipped: false, copied: true };
@@ -427,6 +428,7 @@ async function convertAll() {
     }
 
     results.converted++;
+    results.outputs.push(plan.path);
     if (plan.folder) results.folders.add(plan.folder); else results.besideCount++;
     results.bytesOut += out.bytes.byteLength;
     if (!results.firstOutput) results.firstOutput = plan.path;
@@ -528,6 +530,8 @@ function showDone(results, elapsed, settings) {
     showRun(); return;
   }
 
+  // In a flow, what was written into the flow's folder wakes Done up and is what it reports.
+  for (const p of results.outputs || []) belt.made(p);
   // "Done" over nothing converted read as success.
   const saved = results.converted + results.copied;
   const bits = [];
@@ -590,11 +594,11 @@ function resetToStart() {
   familyHint.clear();
   state.files = [];
   state.folderName = null;
-  state.outputDir = null;
+  state.outputDir = flowDir;
   state.results = null;
   state.inputs = [];
   state.lastRun = null;
-  setOutputLabel(t('Next to each original'));
+  setOutputLabel(flowDir || t('Next to each original'));
   updateOutputButtons();
   $('where-field').hidden = true;
   // A new batch starts from the usual settings, not the last one's, so nothing
@@ -614,6 +618,12 @@ function resetToStart() {
   start.reset();
   $('plan-note').textContent = '';
 }
+
+// Opened by a flow for one step: handed-in files take the dropped-file path, a bar says where this
+// is, and Done and Skip answer (the kit's turn part). In a flow the results go into the flow's own
+// folder (main makes sure of it), which the Save line then shows. Outside a flow it does nothing.
+let belt = { made() {} };
+let flowDir = null;
 
 function wire() {
   start = Kit.start($('start'), {
@@ -723,6 +733,13 @@ function wire() {
   });
 
   $('btn-convert').addEventListener('click', startConvert);
+  belt = Kit.turn({
+    bridge: window.ponder.turn,
+    onFiles: (paths, admitted, info) => {
+      if (info && info.workDir) { flowDir = info.workDir; state.outputDir = flowDir; }
+      addPaths(paths);
+    },
+  });
 }
 
 // ------------------------------------------------- across a language switch ---
