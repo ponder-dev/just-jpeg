@@ -115,7 +115,10 @@ test('the command line and the shared decoder give the same pixels as the app pa
   assert.equal(a, b, 'same pixels');
 });
 
-for (const f of RAW_FIXTURES) {
+// sample.dng is the same file as the Adobe DNG fixture (the first test above
+// checks its 3960x2640 frame), so that DNG is not converted a second time here.
+const SAME_AS_SAMPLE = 'adobe-dng-converter-canon5dm3.dng';
+for (const f of RAW_FIXTURES.filter((x) => x.file !== SAME_AS_SAMPLE)) {
   test(`${f.file}: one JPEG of ${f.width}x${f.height}${f.flip >= 5 ? ', portrait stays portrait (flip ' + f.flip + ')' : ''}`, (t) => {
     const src = have(t, `raw/${f.file}`);
     if (!src) return;
@@ -221,7 +224,7 @@ test('a folder of RAW files with a HEIC beside them converts all, one at a time'
   fs.mkdirSync(d);
   fs.copyFileSync(src, path.join(d, 'one.dng'));
   fs.copyFileSync(src, path.join(d, 'two.DNG'));
-  fs.copyFileSync(path.join(FIX, 'sample.heic'), path.join(d, 'three.heic'));
+  fs.copyFileSync(path.join(FIX, 's2.heic'), path.join(d, 'three.heic'));
   const r = cli([d, '--json']);
   assert.equal(r.status, 0, r.stderr);
   const lines = r.stdout.trim().split('\n').map((l) => JSON.parse(l));
@@ -264,7 +267,7 @@ test('in a folder run a truncated DNG is listed as failed and the others carry o
   const p = truncatedDng(t, 'cut-folder/half.dng');
   if (!p) return;
   const d = path.dirname(p);
-  fs.copyFileSync(path.join(FIX, 'sample.heic'), path.join(d, 'good.heic'));
+  fs.copyFileSync(path.join(FIX, 's2.heic'), path.join(d, 'good.heic'));
   const r = cli([d, '--json']);
   const lines = r.stdout.trim().split('\n').map((l) => JSON.parse(l));
   const failed = lines.filter((l) => l.type === 'error');

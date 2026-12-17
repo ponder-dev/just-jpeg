@@ -228,8 +228,7 @@ Needs Node 22.12 or newer. There is an `.nvmrc`.
 npm ci
 npx install-electron # Electron 43 has no postinstall, see below
 npm start          # run it
-npm test           # path rules, pixels, the CLI, then every fixture through the app
-npm run test:linux # the command line on real linux, in docker
+npm test           # path rules, pixels, the CLI and the RAW formats (no window; npm run test:window runs that)
 npm run dist:mac   # universal .dmg
 npm run dist:win   # .exe installer and portable build
 npm run dist:linux # AppImage and tar.gz

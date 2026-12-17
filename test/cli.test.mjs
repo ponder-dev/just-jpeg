@@ -59,7 +59,7 @@ test('--strip removes the metadata', () => {
 
 test('--size shrinks the long edge and no further', () => {
   const src = path.join(dir, 'c.heic');
-  fs.copyFileSync(path.join(FIX, 'sample.heic'), src);
+  fs.copyFileSync(path.join(FIX, 's2.heic'), src);
   const r = results(run([src, '--size', '500', '--json']))[0];
   assert.equal(Math.max(r.width, r.height), 500);
 });
@@ -67,7 +67,7 @@ test('--size shrinks the long edge and no further', () => {
 test('a folder converts everything inside it', () => {
   const sub = path.join(dir, 'folder', 'nested');
   fs.mkdirSync(sub, { recursive: true });
-  fs.copyFileSync(path.join(FIX, 'sample.heic'), path.join(dir, 'folder', 'one.heic'));
+  fs.copyFileSync(path.join(FIX, 'withexif.heic'), path.join(dir, 'folder', 'one.heic'));
   fs.copyFileSync(path.join(FIX, 'sample.png'), path.join(sub, 'two.png'));
   const lines = results(run([path.join(dir, 'folder'), '--beside', '--json']));
   assert.equal(lines.length, 2, 'both files, subfolder included');
@@ -76,7 +76,7 @@ test('a folder converts everything inside it', () => {
 
 test('an existing output is renamed, never replaced', () => {
   const src = path.join(dir, 'd.heic');
-  fs.copyFileSync(path.join(FIX, 'sample.heic'), src);
+  fs.copyFileSync(path.join(FIX, 'withexif.heic'), src);
   run([src, '--quiet']);
   const first = fs.readFileSync(path.join(dir, 'd.jpg'));
   run([src, '--quiet']);
@@ -84,26 +84,16 @@ test('an existing output is renamed, never replaced', () => {
   assert.ok(fs.existsSync(path.join(dir, 'd 2.jpg')), 'second run wrote a new name');
 });
 
-test('stdin to stdout pipes one image', () => {
+test('stdin to stdout pipes one image, whole, not cut off at 64KB', () => {
+  // Node reads the child's stdout through a pipe, as `| cat` did: exiting early used to truncate it on macOS.
   const r = spawnSync(process.execPath, [CLI], {
-    input: fs.readFileSync(path.join(FIX, 'sample.heic')),
+    input: fs.readFileSync(path.join(FIX, 's2.heic')),
     stdio: ['pipe', 'pipe', 'ignore'],
     maxBuffer: 64 * 1024 * 1024,
   });
   assert.equal(r.status, 0);
   const b = r.stdout;
   assert.equal(b[0], 0xff); assert.equal(b[1], 0xd8);
-  assert.ok(b.length > 1000, 'a real image, not a fragment');
-});
-
-test('stdin into a pipe arrives whole, not cut off at 64KB', () => {
-  // Node reads the child's stdout through a pipe, as `| cat` did: exiting early used to truncate it on macOS.
-  const r = spawnSync(process.execPath, [CLI], {
-    input: fs.readFileSync(path.join(FIX, 'sample.heic')),
-    stdio: ['pipe', 'pipe', 'ignore'],
-    maxBuffer: 64 * 1024 * 1024,
-  });
-  const b = r.stdout;
   assert.ok(b.length > 65536, `got ${b.length} bytes`);
   assert.equal(b[b.length - 2], 0xff); assert.equal(b[b.length - 1], 0xd9);
 });
@@ -128,7 +118,7 @@ test('an option missing its value, or a negative size, is refused', () => {
 
 test('png output writes a png', () => {
   const src = path.join(dir, 'f.heic');
-  fs.copyFileSync(path.join(FIX, 'sample.heic'), src);
+  fs.copyFileSync(path.join(FIX, 'withexif.heic'), src);
   const r = results(run([src, '-f', 'png', '--json']))[0];
   const b = fs.readFileSync(r.out);
   assert.equal(b[1], 0x50, 'PNG magic');
@@ -137,7 +127,7 @@ test('png output writes a png', () => {
 test('run again on a folder, its own results are left alone', () => {
   const again = path.join(dir, 'again');
   fs.mkdirSync(again);
-  fs.copyFileSync(path.join(FIX, 'sample.heic'), path.join(again, 'shot.heic'));
+  fs.copyFileSync(path.join(FIX, 'withexif.heic'), path.join(again, 'shot.heic'));
   run([again, '--beside', '--quiet']);
   const made = fs.readFileSync(path.join(again, 'shot.jpg'));
   const lines = run([again, '--beside', '--json']).trim().split('\n').map((l) => JSON.parse(l));
@@ -254,7 +244,7 @@ test('a results folder is complete in PNG too: a PNG is copied in, a JPEG is con
 test('run again after a run again: numbered results (photo 2.jpg, photo 2 2.jpg) are left alone too', () => {
   const f = path.join(dir, 'Numbered');
   fs.mkdirSync(f);
-  fs.copyFileSync(path.join(FIX, 'sample.heic'), path.join(f, 'photo.heic'));
+  fs.copyFileSync(path.join(FIX, 'withexif.heic'), path.join(f, 'photo.heic'));
   fs.copyFileSync(path.join(FIX, 'sample.png'), path.join(f, 'photo.png'));
   // What two earlier runs left: photo.jpg, then the kept-both photo 2.jpg and photo 2 2.jpg.
   for (const n of ['photo.jpg', 'photo 2.jpg', 'photo 2 2.jpg']) fs.copyFileSync(path.join(FIX, 'plain.jpg'), path.join(f, n));
@@ -271,7 +261,7 @@ test('run again after a run again: numbered results (photo 2.jpg, photo 2 2.jpg)
 test('--overwrite with photos that share a name: each keeps its own result, none replaces another', () => {
   const f = path.join(dir, 'SameStem');
   fs.mkdirSync(f);
-  fs.copyFileSync(path.join(FIX, 'sample.heic'), path.join(f, 'photo.heic'));
+  fs.copyFileSync(path.join(FIX, 'withexif.heic'), path.join(f, 'photo.heic'));
   fs.copyFileSync(path.join(FIX, 'sample.png'), path.join(f, 'photo.png'));
   const outs = results(run([f, '--beside', '--overwrite', '--json'])).map((l) => path.basename(l.out)).sort();
   assert.deepEqual(outs, ['photo 2.jpg', 'photo.jpg']);
@@ -281,8 +271,8 @@ test('--overwrite with photos that share a name: each keeps its own result, none
 test('--overwrite replaces the picture a first run made, but never a real photo with the same name', () => {
   const f = path.join(dir, 'Mark');
   fs.mkdirSync(f);
-  fs.copyFileSync(path.join(FIX, 'sample.heic'), path.join(f, 'ours.heic'));
-  fs.copyFileSync(path.join(FIX, 'sample.heic'), path.join(f, 'real.heic'));
+  fs.copyFileSync(path.join(FIX, 'withexif.heic'), path.join(f, 'ours.heic'));
+  fs.copyFileSync(path.join(FIX, 'withexif.heic'), path.join(f, 'real.heic'));
   const first = path.join(f, 'ours.jpg');
   run([path.join(f, 'ours.heic'), '--quiet']);
   const made = fs.readFileSync(first);
@@ -312,7 +302,7 @@ test('JPEG and PNG output carry the mark; a photo copied in does not; the file s
   assert.ok(jpg.includes(Buffer.from([0xff, 0xfe, 0, 11, ...Buffer.from('Just JPEG')])), 'the exact COM segment');
   assert.ok(!hasMarkInBytes(fs.readFileSync(path.join(into, 'b.jpg'))), 'copied-in photo is not marked');
   assert.ok(fs.readFileSync(path.join(into, 'b.jpg')).equals(fs.readFileSync(path.join(FIX, 'plain.jpg'))));
-  const png = results(run([path.join(FIX, 'sample.heic'), '-f', 'png', '-o', path.join(dir, 'MarkPng'), '--json']))[0];
+  const png = results(run([path.join(FIX, 'withexif.heic'), '-f', 'png', '-o', path.join(dir, 'MarkPng'), '--json']))[0];
   const pngBytes = fs.readFileSync(png.out);
   assert.ok(hasMarkInBytes(pngBytes), 'converted PNG is marked');
   assert.ok(pngBytes.includes(Buffer.from('Software\0Just JPEG')));
