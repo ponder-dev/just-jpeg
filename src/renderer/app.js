@@ -124,6 +124,8 @@ async function addPaths(paths) {
     const photos = new Set(found.map((f) => stem(f.path)));
     if (paths.some((p) => Kit.kindOf(p) === 'video' && !photos.has(stem(p)))) {
       familyHint.show('justfits', t('Just JPEG converts photos. To make a video small enough to send, try Just Fits.'));
+      // The page may be scrolled down: bring the line into view.
+      $('family-hint').scrollIntoView({ block: 'nearest' });
     }
     if (!found.length) {
       start.error(t('No photos in there. Just JPEG looks for HEIC, HEIF, DNG and camera RAW, JPEG, PNG, TIFF and WebP files.'));

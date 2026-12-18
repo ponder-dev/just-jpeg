@@ -17,7 +17,7 @@
   },
   "{n} already {format}, copied as it is|{n} already {format}, copied as they are": {
     "where": [
-      "src/renderer/app.js:539"
+      "src/renderer/app.js:541"
     ],
     "context": [
       "if (results.copied) bits.push(tn(results.copied, '{n} already {format}, copied as it is', '{n} already {format}, copied as they are', { format: formatName(settings.format) }));"
@@ -25,7 +25,7 @@
   },
   "{n} could not be read|{n} could not be read": {
     "where": [
-      "src/renderer/app.js:540"
+      "src/renderer/app.js:542"
     ],
     "context": [
       "if (results.unreadable) bits.push(tn(results.unreadable, '{n} could not be read', '{n} could not be read'));"
@@ -33,7 +33,7 @@
   },
   "{n} could not be saved|{n} could not be saved": {
     "where": [
-      "src/renderer/app.js:541"
+      "src/renderer/app.js:543"
     ],
     "context": [
       "if (results.unsaved) bits.push(tn(results.unsaved, '{n} could not be saved', '{n} could not be saved'));"
@@ -41,7 +41,7 @@
   },
   "{n} photo · {size}|{n} photos · {size}": {
     "where": [
-      "src/renderer/app.js:165"
+      "src/renderer/app.js:167"
     ],
     "context": [
       "start.landed({ name, facts: tn(n, '{n} photo · {size}', '{n} photos · {size}', { size: formatBytes(total) }) });"
@@ -49,7 +49,7 @@
   },
   "{n} photo converted|{n} photos converted": {
     "where": [
-      "src/renderer/app.js:538"
+      "src/renderer/app.js:540"
     ],
     "context": [
       "if (results.converted || results.stopped || !results.copied) bits.push(tn(results.converted, '{n} photo converted', '{n} photos converted'));"
@@ -57,7 +57,7 @@
   },
   "{n} skipped|{n} skipped": {
     "where": [
-      "src/renderer/app.js:542"
+      "src/renderer/app.js:544"
     ],
     "context": [
       "if (results.skipped) bits.push(tn(results.skipped, '{n} skipped', '{n} skipped'));"
@@ -81,7 +81,7 @@
   },
   "{saved}. {hint}": {
     "where": [
-      "src/renderer/app.js:552"
+      "src/renderer/app.js:554"
     ],
     "context": [
       "where = where ? t('{saved}. {hint}', { saved: where, hint }) : hint;"
@@ -89,7 +89,7 @@
   },
   "{size} of {format} in {time}": {
     "where": [
-      "src/renderer/app.js:559"
+      "src/renderer/app.js:561"
     ],
     "context": [
       "? t('{size} of {format} in {time}', { size: formatBytes(results.bytesOut), format: formatName(settings.format), time: formatDuration(elapsed) })"
@@ -97,7 +97,7 @@
   },
   "About {time} left": {
     "where": [
-      "src/renderer/app.js:365"
+      "src/renderer/app.js:367"
     ],
     "context": [
       "if (finished > 3 && rate > 0) left = t('About {time} left', { time: formatDuration((total - finished) / rate) });"
@@ -105,7 +105,7 @@
   },
   "Already {format}, copied as it is": {
     "where": [
-      "src/renderer/app.js:453"
+      "src/renderer/app.js:455"
     ],
     "context": [
       "marks[index] = r.copied ? { state: 'done', note: t('Already {format}, copied as it is', { format: formatName(settings.format) }) } : { state: 'done' };"
@@ -121,7 +121,7 @@
   },
   "Best for photos. Keeps date, camera and location.": {
     "where": [
-      "src/renderer/app.js:272"
+      "src/renderer/app.js:274"
     ],
     "context": [
       ": t('Best for photos. Keeps date, camera and location.');"
@@ -129,7 +129,7 @@
   },
   "Best for photos. Keeps date, camera and location. See-through parts of PNG, WebP and TIFF files turn white.": {
     "where": [
-      "src/renderer/app.js:271"
+      "src/renderer/app.js:273"
     ],
     "context": [
       "? t('Best for photos. Keeps date, camera and location. See-through parts of PNG, WebP and TIFF files turn white.')"
@@ -137,7 +137,7 @@
   },
   "Change photos": {
     "where": [
-      "src/renderer/app.js:637"
+      "src/renderer/app.js:639"
     ],
     "context": [
       "changeLabel: t('Change photos'),"
@@ -189,7 +189,7 @@
   },
   "Convert to": {
     "where": [
-      "src/renderer/app.js:710",
+      "src/renderer/app.js:712",
       "src/renderer/index.html:27"
     ],
     "context": [
@@ -199,7 +199,7 @@
   },
   "Converting to {format}": {
     "where": [
-      "src/renderer/app.js:317"
+      "src/renderer/app.js:319"
     ],
     "context": [
       "const what = t('Converting to {format}', { format: formatName(settings.format) });"
@@ -207,7 +207,7 @@
   },
   "Could not be converted": {
     "where": [
-      "src/renderer/app.js:458"
+      "src/renderer/app.js:460"
     ],
     "context": [
       "marks[index] = { state: 'failed', note: err.message || t('Could not be converted') };"
@@ -215,7 +215,7 @@
   },
   "Couldn't be read. It is damaged, or not a photo.": {
     "where": [
-      "src/renderer/app.js:376"
+      "src/renderer/app.js:378"
     ],
     "context": [
       "if (plan.unreadable) throw failure(t(\"Couldn't be read. It is damaged, or not a photo.\"), 'read');"
@@ -223,7 +223,7 @@
   },
   "Done. {counts}": {
     "where": [
-      "src/renderer/app.js:545"
+      "src/renderer/app.js:547"
     ],
     "context": [
       ": saved ? t('Done. {counts}', { counts })"
@@ -231,7 +231,7 @@
   },
   "Drop photos or a folder to convert": {
     "where": [
-      "src/renderer/app.js:589"
+      "src/renderer/app.js:591"
     ],
     "context": [
       "const SAY_DROP = t('Drop photos or a folder to convert');"
@@ -239,7 +239,7 @@
   },
   "Drop your photos or a folder here": {
     "where": [
-      "src/renderer/app.js:634"
+      "src/renderer/app.js:636"
     ],
     "context": [
       "say: t('Drop your photos or a folder here'),"
@@ -247,7 +247,7 @@
   },
   "Each one is saved beside its original.": {
     "where": [
-      "src/renderer/app.js:210"
+      "src/renderer/app.js:212"
     ],
     "context": [
       "? t('Each one is saved beside its original.')"
@@ -255,7 +255,7 @@
   },
   "Finishing the ones under way": {
     "where": [
-      "src/renderer/app.js:346"
+      "src/renderer/app.js:348"
     ],
     "context": [
       "what: state.cancelled ? t('Finishing the ones under way') : what,"
@@ -279,7 +279,7 @@
   },
   "HEIC, HEIF, DNG and camera RAW, plus JPEG, PNG, TIFF and WebP": {
     "where": [
-      "src/renderer/app.js:638"
+      "src/renderer/app.js:640"
     ],
     "context": [
       "takes: t('HEIC, HEIF, DNG and camera RAW, plus JPEG, PNG, TIFF and WebP'),"
@@ -303,7 +303,7 @@
   },
   "If a file already exists": {
     "where": [
-      "src/renderer/app.js:551",
+      "src/renderer/app.js:553",
       "src/renderer/index.html:75"
     ],
     "context": [
@@ -313,7 +313,7 @@
   },
   "In a new folder beside the original": {
     "where": [
-      "src/renderer/app.js:205"
+      "src/renderer/app.js:207"
     ],
     "context": [
       "setOutputLabel(chosen ? state.outputDir : beside ? t('Next to each original') : t('In a new folder beside the original'));"
@@ -321,7 +321,7 @@
   },
   "Just JPEG cannot save next to these photos. Choose another folder to save to.": {
     "where": [
-      "src/renderer/app.js:529"
+      "src/renderer/app.js:531"
     ],
     "context": [
       ": t('Just JPEG cannot save next to these photos. Choose another folder to save to.'));"
@@ -329,7 +329,7 @@
   },
   "Just JPEG cannot save to {folder}. Choose another folder to save to.": {
     "where": [
-      "src/renderer/app.js:528"
+      "src/renderer/app.js:530"
     ],
     "context": [
       "? t('Just JPEG cannot save to {folder}. Choose another folder to save to.', { folder: into })"
@@ -353,7 +353,7 @@
   },
   "Keep": {
     "where": [
-      "src/renderer/app.js:710"
+      "src/renderer/app.js:712"
     ],
     "context": [
       "sideTabs = Kit.tabs($('side-tabs'), [['convert', t('Convert to')], ['size', t('Size')], ['save', t('Save')], ['keep', t('Keep')]], {"
@@ -361,7 +361,7 @@
   },
   "Keep both": {
     "where": [
-      "src/renderer/app.js:551",
+      "src/renderer/app.js:553",
       "src/renderer/index.html:78"
     ],
     "context": [
@@ -419,7 +419,7 @@
   },
   "Lossless and larger. Photo details are not carried over, so there is no quality to set.": {
     "where": [
-      "src/renderer/app.js:269"
+      "src/renderer/app.js:271"
     ],
     "context": [
       "? t('Lossless and larger. Photo details are not carried over, so there is no quality to set.')"
@@ -435,9 +435,9 @@
   },
   "Next to each original": {
     "where": [
-      "src/renderer/app.js:200",
-      "src/renderer/app.js:205",
-      "src/renderer/app.js:601"
+      "src/renderer/app.js:202",
+      "src/renderer/app.js:207",
+      "src/renderer/app.js:603"
     ],
     "context": [
       "if (!from) { setOutputLabel(state.outputDir || t('Next to each original')); return; }",
@@ -463,7 +463,7 @@
   },
   "No photos in there. Just JPEG looks for HEIC, HEIF, DNG and camera RAW, JPEG, PNG, TIFF and WebP files.": {
     "where": [
-      "src/renderer/app.js:129"
+      "src/renderer/app.js:131"
     ],
     "context": [
       "start.error(t('No photos in there. Just JPEG looks for HEIC, HEIF, DNG and camera RAW, JPEG, PNG, TIFF and WebP files.'));"
@@ -479,7 +479,7 @@
   },
   "Nothing converted. {counts}": {
     "where": [
-      "src/renderer/app.js:546"
+      "src/renderer/app.js:548"
     ],
     "context": [
       ": t('Nothing converted. {counts}', { counts });"
@@ -513,7 +513,7 @@
   },
   "Replaced the {n} photo from before. {estimate}|Replaced the {n} photos from before. {estimate}": {
     "where": [
-      "src/renderer/app.js:142"
+      "src/renderer/app.js:144"
     ],
     "context": [
       "note.textContent = tn(replaced, 'Replaced the {n} photo from before. {estimate}', 'Replaced the {n} photos from before. {estimate}', { estimate: note.textContent }).trim();"
@@ -521,7 +521,7 @@
   },
   "Roughly {time}": {
     "where": [
-      "src/renderer/app.js:183"
+      "src/renderer/app.js:185"
     ],
     "context": [
       "? t('Roughly {time}', { time: formatDuration(seconds) })"
@@ -537,7 +537,7 @@
   },
   "Saved {n} file in {folders} beside the originals|Saved {n} files in {folders} beside the originals": {
     "where": [
-      "src/renderer/app.js:503"
+      "src/renderer/app.js:505"
     ],
     "context": [
       "if (folders.length > 1 && !results.besideCount) return tn(saved, 'Saved {n} file in {folders} beside the originals', 'Saved {n} files in {folders} beside the originals', { folders: newFolders() });"
@@ -545,7 +545,7 @@
   },
   "Saved {n} file in {place}, {beside}|Saved {n} files in {place}, {beside}": {
     "where": [
-      "src/renderer/app.js:506"
+      "src/renderer/app.js:508"
     ],
     "context": [
       "return tn(saved - n, 'Saved {n} file in {place}, {beside}', 'Saved {n} files in {place}, {beside}', {"
@@ -553,7 +553,7 @@
   },
   "Saved next to the originals": {
     "where": [
-      "src/renderer/app.js:511"
+      "src/renderer/app.js:513"
     ],
     "context": [
       "return state.folderName ? t('Saved next to the originals in {folder}', { folder: state.folderName }) : t('Saved next to the originals');"
@@ -561,7 +561,7 @@
   },
   "Saved next to the originals in {folder}": {
     "where": [
-      "src/renderer/app.js:511"
+      "src/renderer/app.js:513"
     ],
     "context": [
       "return state.folderName ? t('Saved next to the originals in {folder}', { folder: state.folderName }) : t('Saved next to the originals');"
@@ -569,7 +569,7 @@
   },
   "Saved to {folder}": {
     "where": [
-      "src/renderer/app.js:497"
+      "src/renderer/app.js:499"
     ],
     "context": [
       "if (settings.outDir) return t('Saved to {folder}', { folder: settings.outDir });"
@@ -601,7 +601,7 @@
   },
   "Skipped: {reason}": {
     "where": [
-      "src/renderer/app.js:380"
+      "src/renderer/app.js:382"
     ],
     "context": [
       "return { skipped: true, note: t('Skipped: {reason}', { reason: skipText(plan, 'app') }) };"
@@ -617,7 +617,7 @@
   },
   "Stopped. {counts}": {
     "where": [
-      "src/renderer/app.js:544"
+      "src/renderer/app.js:546"
     ],
     "context": [
       "const title = results.stopped ? t('Stopped. {counts}', { counts })"
@@ -625,7 +625,7 @@
   },
   "The photos could not be converted: {reason}": {
     "where": [
-      "src/renderer/app.js:582"
+      "src/renderer/app.js:584"
     ],
     "context": [
       "run.failed(t('The photos could not be converted: {reason}', { reason: plainError(err) }));"
@@ -657,7 +657,7 @@
   },
   "To convert the skipped ones too, choose \"{choice}\" under \"{setting}\", or another folder to save to.": {
     "where": [
-      "src/renderer/app.js:551"
+      "src/renderer/app.js:553"
     ],
     "context": [
       "const hint = t('To convert the skipped ones too, choose \"{choice}\" under \"{setting}\", or another folder to save to.', { choice: t('Keep both'), setting: t('If a file already exists') });"
@@ -673,7 +673,7 @@
   },
   "Turns photos from any camera into JPEG.": {
     "where": [
-      "src/renderer/app.js:632"
+      "src/renderer/app.js:634"
     ],
     "context": [
       "line: t('Turns photos from any camera into JPEG.'),"
@@ -681,7 +681,7 @@
   },
   "Wait for this run to finish first.": {
     "where": [
-      "src/renderer/app.js:667"
+      "src/renderer/app.js:669"
     ],
     "context": [
       "$('plan-note').textContent = t('Wait for this run to finish first.');"
@@ -689,7 +689,7 @@
   },
   "Worker crashed": {
     "where": [
-      "src/renderer/app.js:234"
+      "src/renderer/app.js:236"
     ],
     "context": [
       "for (const { reject } of worker.pending.values()) reject(new Error(e.message || t('Worker crashed')));"
@@ -697,7 +697,7 @@
   },
   "Your chosen folder is used, with the folder's own subfolders inside it.": {
     "where": [
-      "src/renderer/app.js:208"
+      "src/renderer/app.js:210"
     ],
     "context": [
       "? t('Your chosen folder is used, with the folder\\'s own subfolders inside it.')"

@@ -346,10 +346,17 @@ app.whenReady().then(async () => {
   shell.openExternal = async (url) => { opened.push(url); };
   const clip = path.join(ROOT, 'clip.mp4');
   fs.writeFileSync(clip, 'not really a video');
+  // The page scrolled down, so the line would land off screen: it is scrolled into view.
+  await js("(() => { const s = document.createElement('div'); s.id = 'test-spacer'; s.style.height = '3000px'; document.getElementById('app').append(s); document.getElementById('app').scrollTop = 3000; })()");
+  const away = await js("document.getElementById('app').scrollTop > 0");
+  check(away === true, 'the page is scrolled down before the line shows');
   await drop(clip);
   await until("(() => { const h = document.getElementById('family-hint'); return !!(h && h.offsetParent); })()", 20, 'the family hint');
   const hint = await js(`(() => { const h = document.getElementById('family-hint'); const b = h.querySelector('.k-hint-go');
     return { text: (h.querySelector('span') || {}).textContent, button: b && b.textContent, sibling: b && b.dataset.sibling }; })()`);
+  const inView = await js("(() => { const r = document.getElementById('family-hint').getBoundingClientRect(); const a = document.getElementById('app').getBoundingClientRect(); return r.top >= a.top - 2 && r.bottom <= a.bottom + 2; })()");
+  check(inView === true, 'the line is scrolled into view when it appears');
+  await js("document.getElementById('test-spacer').remove()");
   check(/^No photos in there/.test(await text('#start .k-error')), 'a video is refused as before', await text('#start .k-error'));
   check(hint.text === 'Just JPEG converts photos. To make a video small enough to send, try Just Fits.' && hint.button === 'Try Just Fits' && hint.sibling === 'justfits', 'and the line under it points to Just Fits', hint);
   await js("document.querySelector('#family-hint .k-hint-go').click()");
