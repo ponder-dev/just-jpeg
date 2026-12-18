@@ -353,3 +353,26 @@ test('GIF and BMP: the command line does not pick them up (the app does)', () =>
     assert.match(r.stdout + r.stderr, /Nothing here that looks like an image/);
   }
 });
+
+test('a named file that is not a photo gets a skip line of its own, beside the photos', () => {
+  const photo = path.join(dir, 'named-ok.png');
+  fs.copyFileSync(path.join(FIX, 'sample.png'), photo);
+  const clip = path.join(dir, 'named-clip.mp4');
+  fs.writeFileSync(clip, 'not a photo');
+  const r = spawnSync(process.execPath, [CLI, photo, clip, '--json', '-o', path.join(dir, 'named-out')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  const lines = r.stdout.trim().split('\n').map((l) => JSON.parse(l));
+  const skip = lines.find((l) => l.type === 'skip');
+  assert.equal(skip.reason, 'not-a-photo');
+  assert.equal(path.basename(skip.input), 'named-clip.mp4');
+  const quiet = spawnSync(process.execPath, [CLI, photo, clip, '-o', path.join(dir, 'named-out2')], { encoding: 'utf8' });
+  assert.match(quiet.stderr, /skip .*named-clip\.mp4 \(not a picture/);
+});
+
+test('a lone named file that is not a photo is a usage error that names it', () => {
+  const clip = path.join(dir, 'lone-clip.mp4');
+  fs.writeFileSync(clip, 'not a photo');
+  const r = spawnSync(process.execPath, [CLI, clip], { encoding: 'utf8' });
+  assert.equal(r.status, 2);
+  assert.match(r.stdout + r.stderr, /lone-clip\.mp4 is not a picture/);
+});

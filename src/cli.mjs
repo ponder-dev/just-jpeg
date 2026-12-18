@@ -190,7 +190,16 @@ async function convert(bytes, opts, label) {
 async function gather(inputs) {
   const found = await scan(inputs, { extensions: extensionsFor('cli'), anyNamed: false, word: 'JPEG' });
   if (found.missing.length) throw new UsageError(`No such file: ${found.missing[0]}`);
-  return { files: found.files };
+  // A file named on its own that is not a kind this takes is passed over by
+  // the scan; it is told of by name, never dropped without a word.
+  const taken = new Set(found.files.map((f) => f.path));
+  const ignored = [];
+  for (const p of inputs) {
+    let st;
+    try { st = fs.statSync(p); } catch { continue; }
+    if (st.isFile() && !taken.has(path.resolve(p)) && !ignored.includes(p)) ignored.push(p);
+  }
+  return { files: found.files, ignored };
 }
 
 // A file's first bytes, which is all the plan needs to know what it is.
@@ -293,6 +302,7 @@ function describe() {
     },
     exitCodes: EXIT,
     skips: {
+      'not-a-photo': 'a file named on its own that is not a kind of picture this converts (a video, a document, GIF, BMP and so on)',
       'earlier-output': 'looks like this tool\'s own earlier result: the same name as another photo in the batch in another format, or that name with " 2", " 3" after it. Only beside the originals. An edited IMG_0001.JPG beside IMG_0001.HEIC is skipped too; name it on its own to convert it',
       original: 'the result would land on the original itself',
       'output-exists': 'the name is taken',
@@ -411,9 +421,18 @@ async function main(argv) {
   }
   if (!opts.inputs.length) throw new UsageError('Name a file or folder to convert. justjpeg --help says how.');
 
-  const { files: found } = await gather(opts.inputs);
+  const { files: found, ignored } = await gather(opts.inputs);
   const files = found.map((f) => f.path);
-  if (!files.length) throw new UsageError('Nothing here that looks like an image');
+  if (!files.length) {
+    throw new UsageError(ignored.length
+      ? `Nothing here that looks like an image: ${ignored.map((p) => path.basename(p)).join(', ')} ${ignored.length === 1 ? 'is' : 'are'} not a picture Just JPEG converts`
+      : 'Nothing here that looks like an image');
+  }
+  for (const p of ignored) {
+    const why = 'not a picture Just JPEG converts';
+    report.skip({ input: p, in: p, reason: 'not-a-photo', message: why });
+    if (!opts.quiet && !report.on) process.stderr.write(`skip  ${p} (${why})\n`);
+  }
 
   // The plan is the engine's, the same one the window runs: where each result
   // goes, what is left alone, what is never replaced.
