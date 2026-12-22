@@ -65,7 +65,8 @@ test('the release published event is gone, since npm now follows in the same run
   assert.doesNotMatch(code, /types: \[published\]/);
 });
 
-test('the app is packed into app.asar, which the Tool Belt part is made of', () => {
+test('asar stays off: the RAW worker loads its .wasm by file:// URL, and the part takes the app folder', () => {
   const builder = fs.readFileSync(path.join(__dirname, '..', 'electron-builder.yml'), 'utf8');
-  assert.match(builder, /^asar: true\r?$/m);
+  assert.match(builder, /^asar: false\r?$/m);
+  assert.match(fs.readFileSync(path.join(__dirname, '..', 'scripts', 'kit', 'part.cjs'), 'utf8'), /app\/ with asar off/);
 });
