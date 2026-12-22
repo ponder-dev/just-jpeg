@@ -22,11 +22,10 @@ files:
   - THIRD-PARTY-NOTICES.md
   - licenses/**/*
 
-# asar is deliberately off. The RAW decoder starts its own worker and loads a
-# sidecar .wasm through a file:// URL, which is exactly the case asar archives
-# handle badly. The whole app directory is only a few MB, so there is nothing
-# to gain by packing it.
-asar: false
+# Everything is packed into app.asar, which the Tool Belt's part is made of
+# (scripts/kit/part.cjs). The RAW decoder's worker and its .wasm file load
+# from inside the archive, in the window and in the command line.
+asar: true
 
 afterPack: scripts/linux-after-pack.cjs
 
