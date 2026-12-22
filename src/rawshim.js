@@ -16,8 +16,8 @@
 // has to be carried through NODE_OPTIONS or a command line.
 //
 // It is plain files on disk, so it works from a global npm install and from
-// inside the packaged app's app.asar run as node (ELECTRON_RUN_AS_NODE). file:
-// URLs go through fileURLToPath, which reads a Windows drive letter correctly.
+// the packaged app run as node (ELECTRON_RUN_AS_NODE, asar off). file: URLs go
+// through fileURLToPath, which reads a Windows drive letter correctly.
 
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
