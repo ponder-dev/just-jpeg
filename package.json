@@ -49,7 +49,7 @@
     "postinstall": "node scripts/link-skill.cjs"
   },
   "devDependencies": {
-    "electron": "^43.3.0",
+    "electron": "43.8.13",
     "electron-builder": "^26.15.3",
     "esbuild": "^0.25.0"
   },
