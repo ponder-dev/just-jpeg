@@ -44,7 +44,13 @@ dialog.showOpenDialog = async (...args) => {
 require('../app/main.cjs');
 if (!require('electron').shell.openExternal.kitGuard) throw new Error('shell.openExternal is not guarded, so a click in this test could open the real browser (KIT_NO_EXTERNAL and the kit guard in src/kit/window.cjs)');
 
-const shots = process.argv[2];
+// The folder for screenshots, if one is given after this file's name; switches
+// such as --no-sandbox may come before it, so its place in argv is not fixed.
+const shots = (() => {
+  const at = process.argv.findIndex((a) => /window\.test\.cjs$/.test(a));
+  const next = at >= 0 ? process.argv[at + 1] : undefined;
+  return next && !next.startsWith('-') ? next : undefined;
+})();
 let failures = 0;
 function check(ok, what, got) {
   if (!ok) failures++;

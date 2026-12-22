@@ -60,6 +60,7 @@ jobs:
             # dist:mac already runs `npm run icon`; mac is the only platform with
             # iconutil, so the icns is built here or not at all.
             icon: npm run icon
+            window: node scripts/electron.cjs test/ui.test.cjs && node scripts/electron.cjs test/window.test.cjs
           - os: ubuntu-latest
             name: linux
             build: npm run dist:linux
@@ -70,11 +71,14 @@ jobs:
             # Same two reasons: no display, no setuid sandbox. Linux packs
             # build/icon.png, so it needs the raster and not the icns.
             icon: npm run icon:svg && xvfb-run --auto-servernum npx electron --no-sandbox scripts/icons.cjs
+            # Same two reasons: no display, no setuid sandbox.
+            window: xvfb-run --auto-servernum node scripts/electron.cjs --no-sandbox test/ui.test.cjs && xvfb-run --auto-servernum node scripts/electron.cjs --no-sandbox test/window.test.cjs
           - os: windows-latest
             name: windows
             build: npm run dist:win
             # Windows packs build/icon.png, so it needs the raster and not the icns.
             icon: npm run icon:svg && npm run icon:raster
+            window: node scripts/electron.cjs test/ui.test.cjs && node scripts/electron.cjs test/window.test.cjs
 
     runs-on: ${{ matrix.os }}
 
@@ -115,6 +119,11 @@ jobs:
       # release, so what they guard shipped unchecked.
       - name: The command line, pixels, credits and skill link
         run: node test/show.test.mjs && node test/pixels.test.mjs && node test/tiff.test.mjs && node test/licences.test.mjs && node test/cli.test.mjs && node test/skill.test.cjs && node test/workflow.test.cjs
+
+      # The window itself: the layout at each size, the tabs, the drop and the
+      # results, in the built page (bundled in the step above).
+      - name: The window, offscreen
+        run: ${{ matrix.window }}
 
       # The icon is generated from build/icon.svg on every platform, because the
       # svg is now the only icon artifact in git. Nothing downstream is hand
