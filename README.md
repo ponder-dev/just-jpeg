@@ -303,9 +303,10 @@ a Mac without wine.
 npm version patch && git push --follow-tags
 ```
 
-That runs the tests on both platforms, builds the installers and opens a draft
-release. Asset names deliberately have no version in them, so the download
-links on ponderdev.com keep working forever.
+That runs the tests and builds the installers on Mac, Linux and Windows, puts
+them on a draft release, publishes it once every file is there, and then
+publishes the command line to npm. Asset names deliberately have no version in
+them, so the download links on ponderdev.com keep working forever.
 
 ### The builds are unsigned
 
