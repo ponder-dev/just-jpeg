@@ -21,6 +21,7 @@ import { fileURLToPath } from 'node:url';
 import * as engine from '../src/engine.js';
 import { decodeRaw, RawTimeout } from '../src/raw.js';
 import { failure, saidOf, english, fill } from '../src/said.js';
+import { markJpeg } from '../src/mark.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CLI = path.join(root, 'src', 'cli.mjs');
@@ -99,7 +100,7 @@ test('every sentence a failure can carry is in the window\'s list', () => {
 test('the command line still prints plain English', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'justjpeg-words-'));
   try {
-    fs.copyFileSync(path.join(FIX, 'plain.jpg'), path.join(dir, 'a.jpg'));
+    fs.writeFileSync(path.join(dir, 'a.jpg'), markJpeg(fs.readFileSync(path.join(FIX, 'plain.jpg'))));   // an earlier result
     fs.copyFileSync(path.join(FIX, 'sample.png'), path.join(dir, 'a.png'));
     fs.writeFileSync(path.join(dir, 'bad.heic'), 'not an image');
     const run = (...args) => spawnSync(process.execPath, [CLI, ...args], { cwd: dir, encoding: 'utf8' });

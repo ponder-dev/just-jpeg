@@ -1,16 +1,17 @@
 // Main process: owns the filesystem, the window, and nothing else.
 // All image work happens in renderer workers.
 
-import { app, BrowserWindow, dialog, ipcMain, shell, Menu, screen } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, nativeImage, shell, Menu } from 'electron';
 import fs from 'node:fs/promises';
 import fsSync from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { isOurs } from './paths.js';
-import { createBatchPlanner, extensionsFor, pathRules, tempPath, useWords } from './engine.js';
+import { createBatchPlanner, extensionsFor, pathRules, samePicture, tempPath, useWords } from './engine.js';
 import * as kit from './kit/scan.cjs';
+import { cutOff } from './kit/cut-off.cjs';
 // The frame: a dark title bar of the app's own on Windows and Linux, the traffic lights on a Mac.
-import { frame, dress } from './kit/window.cjs';
+import { frame, dress, fitToScreen } from './kit/window.cjs';
 import { showWhenReady } from './show.js';
 // The window's language on this side too: pickers, the menu, the
 // licences window and every message sent to the window say the same language
@@ -83,19 +84,6 @@ export const turn = () => beltTurn;
 let lastOpenDir = null;
 
 // ------------------------------------------------------------------ window ---
-
-// A small laptop screen, or a 1366x768 one with its taskbar, has less height
-// than a window may ask for, and the bottom of the window, its main button
-// included, then sat out of reach. The window and its minimum are fitted to
-// the work area of the screen it opens on.
-function fitToScreen(opts) {
-  const area = screen.getPrimaryDisplay().workAreaSize;
-  const fit = { ...opts };
-  for (const [key, side] of [['width', 'width'], ['height', 'height'], ['minWidth', 'width'], ['minHeight', 'height']]) {
-    if (typeof fit[key] === 'number') fit[key] = Math.min(fit[key], area[side]);
-  }
-  return fit;
-}
 
 function createWindow() {
   // The utility width every one-step Just tool shares (the kit's
@@ -266,6 +254,12 @@ ipcMain.handle('fs:scan', (_e, inputPaths) => {
   });
 });
 
+// The files handed in by name that the scan just before did not take, as the
+// command line names them. What a folder holds is passed over as ever.
+ipcMain.handle('fs:leftOut', (_e, paths) => (paths || []).map((p) => path.resolve(p))
+  .filter((p) => !cameFrom.has(p) && fsSync.statSync(p, { throwIfNoEntry: false })?.isFile())
+  .map((p) => path.basename(p)));
+
 ipcMain.handle('fs:read', async (_e, filePath) => {
   const buf = await fs.readFile(filePath);
   // Hand over the bytes without copying them again on the way out.
@@ -285,14 +279,18 @@ ipcMain.handle('fs:startRun', (_e, sourcePaths, settings) => {
     path,
     platform: process.platform,
     files,
-    settings: { format: settings.format, onExisting: settings.onExisting, outDir: settings.outDir || null, beside: Boolean(settings.beside) },
+    settings: { format: settings.format, onExisting: settings.onExisting, outDir: settings.outDir || null, beside: Boolean(settings.beside), size: settings.maxDim, keepMetadata: settings.keepMetadata },
     kit,
     exists: (p) => fsSync.existsSync(p),
     ours: isOurs,
   });
 });
 
-ipcMain.handle('fs:plan', async (_e, { sourcePath }) => planner.plan(path.resolve(sourcePath), () => readHead(sourcePath)));
+ipcMain.handle('fs:plan', async (_e, { sourcePath }) => {
+  const plan = await planner.plan(path.resolve(sourcePath), (whole) => (whole ? fs.readFile(sourcePath) : readHead(sourcePath)));
+  // A file that stops part way is damaged: never converted, never copied.
+  return cutOff(sourcePath) ? { ...plan, action: 'skip', unreadable: true } : plan;
+});
 
 async function readHead(filePath) {
   let handle;
@@ -308,13 +306,24 @@ async function readHead(filePath) {
   }
 }
 
-ipcMain.handle('fs:write', async (_e, { targetPath, bytes, sourcePath, keepDate, folder }) => {
+// Whether the file planned for replacing shows what is about to be written over
+// it; when not, another name. nativeImage opens JPEG and PNG, which is all we write.
+async function replaceable(target, bytes) {
+  const open = (buf) => { const i = nativeImage.createFromBuffer(buf); return { ...i.getSize(), data: i.toBitmap() }; };
+  const made = open(Buffer.from(bytes));
+  const same = async (p) => { try { return samePicture(open(await fs.readFile(p)), made); } catch { return false; } };
+  return (await same(target)) ? target : planner.another(target, same);
+}
+
+ipcMain.handle('fs:write', async (_e, { targetPath, bytes, sourcePath, keepDate, folder, replaces }) => {
   // The planner already refuses this, but the rule is important enough to
   // enforce at the point of writing too. Nothing should be able to reach this
   // handler with a target that would destroy the source.
   if (isSameFile(targetPath, sourcePath)) {
     throw new Error(words.t('Refusing to write over the original file'));
   }
+
+  if (replaces) targetPath = await replaceable(targetPath, bytes);
 
   await fs.mkdir(path.dirname(targetPath), { recursive: true });
   // Write beside the target then rename, so an interrupted run never leaves a
@@ -334,10 +343,11 @@ ipcMain.handle('fs:write', async (_e, { targetPath, bytes, sourcePath, keepDate,
   if (keepDate) {
     try {
       const stat = await fs.stat(sourcePath);
+      await fs.utimes(targetPath, stat.atime, stat.birthtime);   // a Mac's created date
       await fs.utimes(targetPath, stat.atime, stat.mtime);
     } catch { /* the image is written; the timestamp is a nicety */ }
   }
-  return true;
+  return targetPath;
 });
 
 // A photo that needs no conversion, copied into a results folder as it is.
@@ -359,6 +369,7 @@ ipcMain.handle('fs:copy', async (_e, { targetPath, sourcePath, keepDate, folder 
   if (keepDate) {
     try {
       const stat = await fs.stat(sourcePath);
+      await fs.utimes(targetPath, stat.atime, stat.birthtime);   // a Mac's created date
       await fs.utimes(targetPath, stat.atime, stat.mtime);
     } catch { /* the copy is made; the timestamp is a nicety */ }
   }

@@ -10,7 +10,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
 import { setPixelSize, exifFromJpeg } from '../src/exif.js';
+import { decodeTiff } from '../src/engine.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CLI = path.join(root, 'src', 'cli.mjs');
@@ -74,6 +76,31 @@ test('a TIFF\'s colour profile goes into the JPEG', () => {
   assert.ok(r.bytes.includes(Buffer.from('acsp')));
   const none = convert(makeTiff({ w: 4, h: 2, orientation: 1 }), 'noicc.tif');
   assert.ok(!none.bytes.includes(Buffer.from('ICC_PROFILE')));
+});
+
+// Both are 96 by 80 in tiles of 64 by 64, packed with the difference between
+// neighbours (predictor 2): red is x * 2, green y * 3, blue x * y.
+test('a packed TIFF in tiles comes out with the pixels it holds', () => {
+  const UTIF = createRequire(import.meta.url)('utif');
+  for (const name of ['tiled-lzw.tif', 'tiled-deflate.tif']) {
+    const { image } = decodeTiff(UTIF, new Uint8Array(fs.readFileSync(path.join(FIX, name))));
+    assert.deepEqual([image.width, image.height], [96, 80], name);
+    const wrong = [];
+    for (let y = 0; y < 80; y++) {
+      for (let x = 0; x < 96; x++) {
+        const at = (y * 96 + x) * 4;
+        if (image.data[at] !== x * 2 || image.data[at + 1] !== y * 3 || image.data[at + 2] !== ((x * y) & 255) || image.data[at + 3] !== 255) wrong.push([x, y]);
+      }
+    }
+    assert.deepEqual(wrong.slice(0, 3), [], name);
+  }
+});
+
+test('a floating-point TIFF is refused, not turned into noise', () => {
+  const r = spawnSync(process.execPath, [CLI, path.join(FIX, 'float.tif'), '-o', path.join(dir, 'float')], { encoding: 'utf8' });
+  assert.equal(r.status, 1);
+  assert.match(r.stdout + r.stderr, /couldn't be read/);
+  assert.equal(fs.existsSync(path.join(dir, 'float')), false);
 });
 
 // An EXIF block: IFD0 with Orientation and an Exif sub-IFD, which holds the

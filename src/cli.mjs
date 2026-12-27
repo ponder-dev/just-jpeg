@@ -20,18 +20,21 @@
 // the app: AVIF, GIF and BMP, which the browser's decoder reads.
 
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
+import { inflateSync, constants as zlib } from 'node:zlib';
+import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { createRequire } from 'node:module';
 
 import { orient, flattenOnWhite } from './pixels.js';
 import { isOurs } from './paths.js';
 import { decodeRaw, createGate, RawTimeout } from './raw.js';
-import { buildExif } from './exif.js';
+import { buildExif, iccFromPicture, exifFromChunks, readOrientation } from './exif.js';
 import {
   sniff, extractExif, MESSAGES, labelled, decodeHeif, decodeTiff, orientationFor, profileFor,
   fitScale, fitSize, jpegOptions, finishOutput, createBatchPlanner, skipText, skipCode, tempPath, settingsProblem,
-  extensionsFor, isCameraRaw, DEFAULTS,
+  extensionsFor, isCameraRaw, samePicture, DEFAULTS,
 } from './engine.js';
 
 const require_ = createRequire(import.meta.url);
@@ -39,6 +42,7 @@ const VERSION = require_('../package.json').version;
 // The family's folder intake, one copy for the app and this command line.
 const kit = require_('./kit/scan.cjs');
 const { scan, VERSION: KIT_VERSION } = kit;
+const { cutOff } = require_('./kit/cut-off.cjs');
 
 // The kinds it converts: the engine's list for this side.
 const CONVERTS = new Set(extensionsFor('cli'));
@@ -70,6 +74,10 @@ async function codec(name) {
 
 /* --- decoding ----------------------------------------------------------- */
 
+const unread = (label) => `${label}: couldn't be read. It is damaged, or not a photo`;
+// How much a zlib stream holds, as far as it goes.
+const inflatedLength = (part) => inflateSync(part, { finishFlush: zlib.Z_SYNC_FLUSH }).length;
+
 let heifLib = null;
 // One camera RAW file in memory at a time: a big one is hundreds of megabytes
 // once decoded. (The command line goes file by file anyway; this keeps it so.)
@@ -92,6 +100,7 @@ async function decode(bytes, label) {
       if (brand === 'avif' || brand === 'avis') {
         throw new Error(`${label}: looks like AVIF, which the command line does not convert. The Just JPEG app does: https://ponderdev.com/justjpeg`);
       }
+      if (err.damaged) throw new Error(unread(label));
       throw err;
     }
     const tiff = extractExif(bytes);
@@ -122,32 +131,64 @@ async function decode(bytes, label) {
       throw new Error(labelled(label, rawError instanceof RawTimeout ? rawError.message : MESSAGES.rawDamaged));
     }
     try {
-      const { image, orientation, icc } = decodeTiff(require_('utif'), bytes);
+      const { image, orientation, icc } = decodeTiff(require_('utif'), bytes, inflatedLength);
       return { image, orientation, tiff: extractExif(bytes), icc };
     } catch (tiffError) {
+      if (tiffError.damaged) throw new Error(unread(label));
       throw new Error(`${label}: ${rawError.message} (also tried TIFF: ${tiffError.message})`);
     }
   }
 
   if (kind === 'native') {
     const b = bytes;
+    // These decoders give the stored pixel values: their profile goes with them.
+    const icc = iccFromPicture(b, inflateSync);
     if (b[0] === 0xff && b[1] === 0xd8) {
       const image = await (await codec('jpeg-decode'))(bytes);
       // The app leans on the browser to apply EXIF rotation to JPEGs. There
       // is no browser here, so the engine reads it for us to apply.
       const tiff = extractExif(bytes);
-      return { image, orientation: orientationFor({ kind, backend: 'cli', tiff }), tiff, icc: null };
+      return { image, orientation: orientationFor({ kind, backend: 'cli', tiff }), tiff, icc };
     }
     if (b[0] === 0x89 && b[1] === 0x50) {
-      return { image: await (await codec('png-decode'))(bytes), orientation: 1, tiff: null, icc: null };
+      return { image: await (await codec('png-decode'))(bytes), orientation: readOrientation(exifFromChunks(b)), tiff: null, icc };
     }
     if (String.fromCharCode(b[0], b[1], b[2], b[3]) === 'RIFF') {
-      return { image: await (await codec('webp-decode'))(bytes), orientation: 1, tiff: null, icc: null };
+      return { image: await decodeWebp(bytes), orientation: readOrientation(exifFromChunks(b)), tiff: null, icc };
     }
     throw new Error(`${label}: GIF and BMP need the app; the command line reads HEIC, JPEG, PNG, TIFF and WEBP`);
   }
 
   throw new Error(labelled(label, MESSAGES.unknown));
+}
+
+// An animated WebP: its first picture on the canvas, which is what the app's
+// decoder gives. The library here reads still pictures only.
+async function decodeWebp(b) {
+  const still = await codec('webp-decode');
+  const file = Buffer.from(b.buffer, b.byteOffset, b.byteLength);
+  const at = file.toString('latin1', 12, 16) === 'VP8X' && file[20] & 2 ? file.indexOf('ANMF') : -1;
+  if (at < 0) return still(b);
+  const frame = file.subarray(at + 24, at + 8 + file.readUInt32LE(at + 4));
+  // A still file of the frame alone; see-through kept beside the picture needs the longer header.
+  const header = Buffer.alloc(18);
+  if (frame.toString('latin1', 0, 4) === 'ALPH') {
+    header.write('VP8X');
+    header.writeUInt32LE(10, 4);
+    header[8] = 0x10;
+    file.copy(header, 12, at + 14, at + 20);
+  }
+  const body = Buffer.concat([Buffer.from('WEBP'), header[0] ? header : Buffer.alloc(0), frame]);
+  const head = Buffer.from('RIFF\0\0\0\0');
+  head.writeUInt32LE(body.length, 4);
+  const one = await still(Buffer.concat([head, body]));
+  const width = file.readUIntLE(24, 3) + 1;
+  const height = file.readUIntLE(27, 3) + 1;
+  const data = new Uint8ClampedArray(width * height * 4);
+  const x = file.readUIntLE(at + 8, 3) * 2;
+  const y = file.readUIntLE(at + 11, 3) * 2;
+  for (let row = 0; row < one.height; row++) data.set(one.data.subarray(row * one.width * 4, (row + 1) * one.width * 4), ((y + row) * width + x) * 4);
+  return { data, width, height };
 }
 
 /* --- the conversion ----------------------------------------------------- */
@@ -180,6 +221,38 @@ async function convert(bytes, opts, label) {
   return { bytes: out, width: upright.width, height: upright.height };
 }
 
+/*
+ * The conversion runs on its own thread. The codecs never give way while they
+ * work, so on this one a signal would be heard only after the last photo.
+ */
+const CONVERTER = 'justjpeg-convert';
+let converter = null;
+
+function convertApart(bytes, opts, label) {
+  converter ||= new Worker(new URL(import.meta.url), { workerData: CONVERTER });
+  const worker = converter;
+  return new Promise((resolve, reject) => {
+    const answer = ({ result, error }) => { off(); if (result) resolve(result); else reject(new Error(error)); };
+    const lost = (err) => { off(); converter = null; reject(err instanceof Error ? err : new Error(`${label}: the conversion was ended`)); };
+    const off = () => worker.off('message', answer).off('error', lost).off('exit', lost);
+    worker.on('message', answer).on('error', lost).on('exit', lost);
+    worker.postMessage({ bytes, opts, label });
+  });
+}
+
+if (!isMainThread && workerData === CONVERTER) {
+  // libheif reports a file it cannot read on stdout, which is the results' own.
+  console.log = () => {};
+  parentPort.on('message', async ({ bytes, opts, label }) => {
+    try {
+      const result = await convert(bytes, opts, label);
+      parentPort.postMessage({ result });
+    } catch (err) {
+      parentPort.postMessage({ error: String((err && err.message) || err) });
+    }
+  });
+}
+
 /* --- files and folders --------------------------------------------------- */
 
 // What a folder holds comes from the kit's intake, as in the app: only the
@@ -202,8 +275,10 @@ async function gather(inputs) {
   return { files: found.files, ignored };
 }
 
-// A file's first bytes, which is all the plan needs to know what it is.
-function readHead(file) {
+// A file's first bytes, which is all the plan needs to know what it is; or
+// the whole of it, when the plan asks for the picture's size.
+function readHead(file, whole) {
+  if (whole) return new Uint8Array(fs.readFileSync(file));
   let fd;
   try {
     fd = fs.openSync(file, 'r');
@@ -211,6 +286,19 @@ function readHead(file) {
     return new Uint8Array(buf.subarray(0, fs.readSync(fd, buf, 0, 64, 0)));
   } finally {
     if (fd !== undefined) fs.closeSync(fd);
+  }
+}
+
+// The check for a file that stops part way reads a file, so a piped picture
+// is set down in one for it. Only a plain TIFF is judged by its name.
+function pipedCutOff(bytes) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'justjpeg-'));
+  try {
+    const file = path.join(dir, isCameraRaw(bytes) ? 'stdin' : 'stdin.tif');
+    fs.writeFileSync(file, bytes);
+    return cutOff(file);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
   }
 }
 
@@ -264,10 +352,10 @@ ${opts}
 
 Exit status: 0 done, 1 failed, 2 usage, 3 some files failed.
 
-A file that looks like an earlier result (photo.jpg beside photo.heic, or
-photo 2.jpg) is left alone and reported as a skip. An edited IMG_0001.JPG kept
-beside IMG_0001.HEIC looks the same: name it on its own to convert it. JPEG
-has no see-through, so transparent areas turn white (use -f png to keep them).
+An earlier result of Just JPEG's own (photo.jpg beside photo.heic, or
+photo 2.jpg, carrying its mark) is left alone and reported as a skip. A photo
+of yours with such a name is converted. JPEG has no see-through, so
+transparent areas turn white (use -f png to keep them).
 
 Camera RAW (DNG, CR2, CR3, NEF, ARW, RAF, ORF, RW2 and the rest) goes through
 the same decoder as the app, one file at a time; a large one takes a few
@@ -303,7 +391,7 @@ function describe() {
     exitCodes: EXIT,
     skips: {
       'not-a-photo': 'a file named on its own that is not a kind of picture this converts (a video, a document, GIF, BMP and so on)',
-      'earlier-output': 'looks like this tool\'s own earlier result: the same name as another photo in the batch in another format, or that name with " 2", " 3" after it. Only beside the originals. An edited IMG_0001.JPG beside IMG_0001.HEIC is skipped too; name it on its own to convert it',
+      'earlier-output': 'this tool\'s own earlier result: a picture it made (it marks them) with the same name as another photo in the batch in another format, or that name with " 2", " 3" after it. Only beside the originals',
       original: 'the result would land on the original itself',
       'output-exists': 'the name is taken',
     },
@@ -330,16 +418,29 @@ const report = {
   done(exit) { this.line({ type: 'done', ok: exit === 0, ...this.counts, exit }); },
 };
 
-// The temporary file being written, removed if a signal stops the run.
-let writing = null;
+// The exit code once a signal has asked the run to stop, and whether there is a
+// run of files to end properly: a signal before or after it ends things there.
+let stop = 0;
+let inRun = false;
+const NOTHING_SAVED = 'Stopped. Nothing was written.';
 // A results folder made for the file being written ([dir, folder]), removed on a
-// signal or a failed save if it is still empty.
+// failed save if it is still empty.
 let madeFor = null;
 function removeIfEmpty([dir, folder]) {
   for (; dir.startsWith(folder); dir = path.dirname(dir)) {
     try { fs.rmdirSync(dir); } catch { break; }
     if (dir === folder) break;
   }
+}
+
+// A result carries its source's modified date, and on a Mac its created date:
+// setting the older one first moves the created date back.
+function keepDates(target, source) {
+  try {
+    const { atime, mtime, birthtime } = fs.statSync(source);
+    fs.utimesSync(target, atime, birthtime);
+    fs.utimesSync(target, atime, mtime);
+  } catch { /* the picture is written; a disk that refuses dates keeps today's */ }
 }
 
 function parseArgs(argv) {
@@ -414,7 +515,8 @@ async function main(argv) {
       report.on = argv.includes('--json');
       throw new UsageError('No input file, and nothing arrived on stdin. Name a file or folder, or justjpeg --help.');
     }
-    const r = await convert(input, opts, 'stdin');
+    if (pipedCutOff(input)) throw new Error(unread('stdin'));
+    const r = await convertApart(input, opts, 'stdin');
     process.stdout.write(r.bytes);
     if (!opts.quiet) process.stderr.write(`${r.width}x${r.height} ${opts.format} to stdout\n`);
     return 0;
@@ -440,18 +542,26 @@ async function main(argv) {
     path,
     platform: process.platform,
     files: found,
-    settings: { format: opts.format, onExisting: opts.onExisting, outDir: opts.out, beside: opts.beside },
+    settings: { format: opts.format, onExisting: opts.onExisting, outDir: opts.out, beside: opts.beside, size: opts.size, keepMetadata: opts.keepMetadata },
     kit,
     exists: fs.existsSync,
     ours: isOurs,
   });
   const saved = new Set();
+  const wroteIn = new Set();
+  let wrote = 0;
   let failed = 0;
   let copiedCount = 0;
+  inRun = true;
   for (const file of files) {
+    // A turn of the event loop, where a signal is heard.
+    await new Promise(setImmediate);
+    if (stop) break;
     try {
-      const plan = await planner.plan(file, () => readHead(file));
-      if (plan.action === 'skip' && plan.unreadable) throw new Error(labelled(path.basename(file), MESSAGES.unknown));
+      const plan = await planner.plan(file, (whole) => readHead(file, whole));
+      if (plan.action === 'skip' && plan.unreadable) throw new Error(unread(path.basename(file)));
+      // A file that stops part way is damaged: never converted, never copied.
+      if (cutOff(file)) throw new Error(unread(path.basename(file)));
       if (plan.action === 'skip') {
         const why = skipText(plan, 'cli');
         report.skip({ input: file, in: file, ...(plan.path ? { output: plan.path } : {}), reason: skipCode(plan), ...(plan.from ? { from: plan.from } : {}), message: why });
@@ -467,37 +577,50 @@ async function main(argv) {
         continue;
       }
       const bytes = new Uint8Array(fs.readFileSync(file));
-      const r = copy ? { bytes, copied: true } : await convert(bytes, opts, path.basename(file));
-      fs.mkdirSync(path.dirname(plan.path), { recursive: true });
-      if (plan.folder) madeFor = [path.dirname(plan.path), plan.folder];
+      const r = copy ? { bytes, copied: true } : await convertApart(bytes, opts, path.basename(file));
+      let to = plan.path;
+      let kept = '';
+      if (plan.replaces) {
+        const open = await codec(`${opts.format}-decode`);
+        const made = await open(r.bytes);
+        const same = async (p) => { try { return samePicture(await open(fs.readFileSync(p)), made); } catch { return false; } };
+        if (!await same(to)) {
+          to = await planner.another(to, same);
+          kept = `  (${path.basename(plan.path)} is a different picture, so it was kept)`;
+        }
+      }
+      fs.mkdirSync(path.dirname(to), { recursive: true });
+      if (plan.folder) madeFor = [path.dirname(to), plan.folder];
       // Write beside the target then rename, as the app does, so a run killed
       // mid-write never leaves half an image, least of all over a good one
       // that --overwrite was replacing.
-      const temp = tempPath(plan.path, process.pid);
+      const temp = tempPath(to, process.pid);
       try {
-        writing = temp;
         fs.writeFileSync(temp, r.bytes);
-        fs.renameSync(temp, plan.path);
-        writing = null;
+        keepDates(temp, file);
+        fs.renameSync(temp, to);
       } catch (err) {
-        writing = null;
         try { fs.unlinkSync(temp); } catch { /* nothing to clean up */ }
         if (madeFor) removeIfEmpty(madeFor);
         throw err;
       }
       madeFor = null;
+      wrote++;
+      wroteIn.add(plan.folder || path.dirname(to));
       if (plan.folder) saved.add(plan.folder);
       if (r.copied) {
         copiedCount++;
-        report.result({ ok: true, input: file, output: plan.path, in: file, out: plan.path, copied: true, bytes: r.bytes.length });
-        if (!report.on && !opts.quiet) process.stderr.write(`copy  ${file} -> ${plan.path}  (already ${opts.format === 'png' ? 'PNG' : 'JPEG'}, copied as it is)\n`);
+        report.result({ ok: true, input: file, output: to, in: file, out: to, copied: true, bytes: r.bytes.length });
+        if (!report.on && !opts.quiet) process.stderr.write(`copy  ${file} -> ${to}  (already ${opts.format === 'png' ? 'PNG' : 'JPEG'}, copied as it is)\n`);
       } else {
-        report.result({ ok: true, input: file, output: plan.path, in: file, out: plan.path, width: r.width, height: r.height, bytes: r.bytes.length });
+        report.result({ ok: true, input: file, output: to, in: file, out: to, width: r.width, height: r.height, bytes: r.bytes.length });
         if (!report.on && !opts.quiet) {
-          process.stderr.write(`ok    ${file} -> ${plan.path}  ${r.width}x${r.height}\n`);
+          process.stderr.write(`ok    ${file} -> ${to}  ${r.width}x${r.height}${kept}\n`);
         }
       }
     } catch (err) {
+      // The stop itself ends the conversion under way: that is no failure.
+      if (stop) break;
       failed++;
       const msg = String(err && err.message || err);
       report.error({ code: 'failed', input: file, in: file, error: msg, message: msg });
@@ -505,30 +628,42 @@ async function main(argv) {
     }
   }
 
+  inRun = false;
+  if (stop) {
+    if (!opts.quiet) process.stderr.write(wrote ? `Stopped. ${wrote} ${wrote === 1 ? 'file was' : 'files were'} saved in ${[...wroteIn].join(', ')}.\n` : `${NOTHING_SAVED}\n`);
+    return stop;
+  }
   if (saved.size && !opts.quiet && !report.on) process.stderr.write(`Saved in ${[...saved].join(', ')}${copiedCount ? ` (${copiedCount} already ${opts.format === 'png' ? 'PNG' : 'JPEG'}, copied as they are)` : ''}\n`);
   if (!failed) return 0;
   return report.counts.results ? 3 : 1;
 }
 
-for (const [sig, code] of [['SIGHUP', 129], ['SIGINT', 130], ['SIGTERM', 143]]) {
-  process.on(sig, () => {
-    if (writing) { try { fs.unlinkSync(writing); } catch { /* not there yet */ } }
-    if (madeFor) removeIfEmpty(madeFor);
-    process.exit(code);
-  });
-}
+if (isMainThread) {
+  for (const [sig, code] of [['SIGHUP', 129], ['SIGINT', 130], ['SIGTERM', 143]]) {
+    process.on(sig, () => {
+      // A second signal, or one outside a run of files, ends it at once.
+      if (stop || !inRun) {
+        if (!stop) process.stderr.write(`${NOTHING_SAVED}\n`);
+        process.exit(code);
+      }
+      stop = code;
+      converter?.terminate();
+    });
+  }
 
-// Set the exit code and let node exit by itself, never process.exit(): on
-// macOS and Windows a write to a pipe finishes asynchronously, so exiting at
-// once cut piped images off at 64KB and could drop the last --json lines.
-main(process.argv.slice(2))
-  .then((code) => { report.done(code); process.exitCode = code; })
-  .catch((err) => {
-    const usageError = err instanceof UsageError;
-    const code = usageError ? 2 : 1;
-    const msg = String(err && err.message || err);
-    report.error({ code: usageError ? 'usage' : 'failed', message: msg });
-    process.stderr.write(msg + '\n');
-    report.done(code);
-    process.exitCode = code;
-  });
+  // Set the exit code and let node exit by itself, never process.exit(): on
+  // macOS and Windows a write to a pipe finishes asynchronously, so exiting at
+  // once cut piped images off at 64KB and could drop the last --json lines.
+  main(process.argv.slice(2))
+    .then((code) => { report.done(code); process.exitCode = code; })
+    .catch((err) => {
+      const usageError = err instanceof UsageError;
+      const code = usageError ? 2 : 1;
+      const msg = String(err && err.message || err);
+      report.error({ code: usageError ? 'usage' : 'failed', message: msg });
+      process.stderr.write(msg + '\n');
+      report.done(code);
+      process.exitCode = code;
+    })
+    .finally(() => converter?.terminate());
+}

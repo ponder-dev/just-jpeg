@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+/* PonderDev kit 1.9.0, built from kit/src. Do not edit: run bin/kit-sync. */
 'use strict';
 // Links this tool's agent skill into the folders AI assistants read skills
 // from, when the command line is installed globally with npm, so the skill
@@ -18,7 +18,8 @@
 // install is global (npm install -g), never in a project's node_modules or a
 // checkout of this repo. In each place it links only when nothing is there or
 // the link is one an earlier npm install of this tool left (an older Node,
-// say); a folder, a file, or a link to anywhere else is left exactly as it is.
+// say, or one whose package has since been uninstalled); a folder, a file, or
+// a link to anywhere else is left exactly as it is, even a broken one.
 //
 // The link points into the installed package, so updating the package updates
 // the skill with no further step. It never fails the install: npm install
@@ -45,11 +46,11 @@ function places(home) {
 function main() {
   if (process.env.npm_config_global !== 'true') return;
 
-  const pkg = require('../package.json');
+  const pkg = require('../../package.json');
   const id = Object.keys(pkg.bin || {})[0];
   if (!id) return;
 
-  const source = path.resolve(__dirname, '..', 'agents', 'skills', id);
+  const source = path.resolve(__dirname, '..', '..', 'agents', 'skills', id);
   if (!fs.existsSync(path.join(source, 'SKILL.md'))) return;
 
   for (const skills of places(os.homedir())) {

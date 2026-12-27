@@ -7,14 +7,15 @@ process.env.KIT_NO_EXTERNAL = '1';   // never the person's real browser: the kit
  * Finder, Explorer or a Linux file manager takes. Nothing is stood in for but
  * the system's folder chooser, which cannot be driven.
  *
- *   npm run bundle && node scripts/electron.cjs test/window.test.cjs
+ *   npm run bundle && node scripts/kit/electron.cjs test/window.test.cjs
  */
 
 const { app, BrowserWindow, dialog } = require('electron');
-const { fitCheck } = require('../src/kit/window.cjs');
+const { fitCheck } = require('../scripts/kit/window-test.cjs');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const { zipTiff } = require('./broken-fixtures.cjs');
 
 const ROOT = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'justjpeg-window-')));
 // Its own user data: another running copy cannot take the single-instance lock.
@@ -42,7 +43,7 @@ dialog.showOpenDialog = async (...args) => {
 };
 
 require('../app/main.cjs');
-if (!require('electron').shell.openExternal.kitGuard) throw new Error('shell.openExternal is not guarded, so a click in this test could open the real browser (KIT_NO_EXTERNAL and the kit guard in src/kit/window.cjs)');
+if (!require('electron').shell.openExternal.kitGuard) throw new Error('shell.openExternal is not guarded, so a click in this test could open the real browser (KIT_NO_EXTERNAL and the kit guard in scripts/kit/window-test.cjs)');
 
 // The folder for screenshots, if one is given after this file's name; switches
 // such as --no-sandbox may come before it, so its place in argv is not fixed.
@@ -330,6 +331,113 @@ app.whenReady().then(async () => {
   check(fs.readFileSync(path.join(single, 'two.jpg')).equals(fs.readFileSync(path.join(FIXTURES, 'plain.jpg'))) && fs.existsSync(path.join(single, 'two 2.jpg')), 'Replace it keeps a real photo with the same name and writes two 2.jpg', names(single));
   void ownBefore;
   await startAgain();
+
+  // Replace it, and another photo with a result's name: the result is kept.
+  const twin = path.join(ROOT, 'Twin');
+  fs.mkdirSync(twin);
+  fs.copyFileSync(path.join(FIXTURES, 's1.heic'), path.join(twin, 'one.heic'));
+  const oneBefore = fs.readFileSync(path.join(single, 'one.jpg'));
+  answer = [single];
+  await drop(path.join(twin, 'one.heic'));
+  await js("document.getElementById('btn-output').click()");
+  await until(`document.getElementById('output-label').textContent === ${JSON.stringify(single)}`, 10, 'the folder with one.jpg in it');
+  await js("document.getElementById('existing').value = 'overwrite'");
+  await convert();
+  check(fs.readFileSync(path.join(single, 'one.jpg')).equals(oneBefore) && fs.existsSync(path.join(single, 'one 2.jpg')), 'Replace it keeps the result of another photo and writes one 2.jpg', names(single));
+  check((await text('#run')).includes('one 2.jpg'), 'and the row says the name', await text('#run'));
+  await startAgain();
+  answer = [];
+  await js("window.localStorage.clear()");
+  await js('window.ponder.reloadWindow()');
+  await new Promise((r) => setTimeout(r, 1500));
+
+  // A photo cut short is damaged; with details off, nothing is copied in as it
+  // is; and each result has its original's date.
+  const asked2 = path.join(ROOT, 'Asked');
+  fs.mkdirSync(asked2);
+  fs.copyFileSync(path.join(FIXTURES, 'withexif.jpg'), path.join(asked2, 'tagged.jpg'));
+  const whole = fs.readFileSync(path.join(FIXTURES, 'plain.jpg'));
+  fs.writeFileSync(path.join(asked2, 'cut.jpg'), whole.subarray(0, Math.floor(whole.length / 2)));
+  const then = new Date('2000-01-01T12:00:00Z');
+  fs.utimesSync(path.join(asked2, 'tagged.jpg'), then, then);
+  await drop(asked2);
+  await js("document.getElementById('keep-metadata').checked = false");
+  await convert();
+  const got = path.join(ROOT, 'Asked (JPEG)');
+  check(fs.existsSync(got) && names(got).join() === 'tagged.jpg', 'the cut photo is neither converted nor copied', fs.existsSync(got) && names(got));
+  check(/damaged/.test(await text('#run')), 'and is reported as damaged', await text('#run'));
+  check(fs.existsSync(path.join(got, 'tagged.jpg')) && !fs.readFileSync(path.join(got, 'tagged.jpg')).includes(Buffer.from('Exif')), 'details off: the JPEG is not copied in with them');
+  check(fs.statSync(path.join(got, 'tagged.jpg')).mtime.getTime() === then.getTime(), 'the result has its original\'s date');
+  await js("document.getElementById('keep-metadata').checked = true");
+  await startAgain();
+
+  // What only the decoder can tell is damaged is refused too.
+  const broken = path.join(ROOT, 'Broken');
+  fs.mkdirSync(broken);
+  fs.writeFileSync(path.join(broken, 'whole.tif'), zipTiff());
+  fs.writeFileSync(path.join(broken, 'half.tif'), zipTiff(0.5));
+  const dng = fs.readFileSync(path.join(FIXTURES, 'raw', 'adobe-dng-converter-canon5dm3.dng'));
+  fs.writeFileSync(path.join(broken, 'end.dng'), dng.subarray(0, Math.floor(dng.length * 0.99)));
+  await drop(broken);
+  await convert();
+  const mended = path.join(ROOT, 'Broken (JPEG)');
+  check(fs.existsSync(mended) && names(mended).join() === 'whole.jpg', 'a broken TIFF and a DNG short of its end are not converted', fs.existsSync(mended) && names(mended));
+  const rows = await text('#run');
+  check(rows.includes("Couldn't be read. It is damaged, or not a photo.") && rows.includes('This RAW file is damaged or incomplete'), 'and each is said to be damaged', rows);
+  await startAgain();
+
+  // A WebP tagged to be turned comes out upright, as on the command line.
+  const turned = path.join(ROOT, 'Turned');
+  fs.mkdirSync(turned);
+  fs.copyFileSync(path.join(FIXTURES, 'turned.webp'), path.join(turned, 'turned.webp'));
+  await drop(turned);
+  await convert();
+  const up = require('electron').nativeImage.createFromPath(path.join(ROOT, 'Turned (JPEG)', 'turned.jpg')).getSize();
+  check(up.width === 40 && up.height === 80, 'a WebP tagged to be turned comes out upright', up);
+  await startAgain();
+
+  // Files dropped beside photos that are not photos are named, a long list
+  // shortened, and it all still fits the smallest window.
+  const mixed = path.join(ROOT, 'Mixed');
+  photo(mixed, 'beach.png');
+  const others = ['notes.txt', 'ticket.pdf', 'a very long name of a spreadsheet from last summer holiday, the final one.xlsx', 'song.mp3', 'clip.gif'].map((n) => path.join(mixed, n));
+  others.forEach((f) => fs.writeFileSync(f, 'x'));
+  const sizeWas = win.getContentSize();
+  win.setContentSize(560, 560);
+  await new Promise((r) => setTimeout(r, 500));
+  const measure = () => js("(() => { const m = document.getElementById('app'); const note = document.getElementById('plan-note').getBoundingClientRect(); const b = document.getElementById('btn-convert').getBoundingClientRect(); const f = document.querySelector('footer').getBoundingClientRect(); return { over: m.scrollHeight - m.clientHeight, note: note.height, clear: note.bottom <= b.top, button: b.bottom <= f.top + 1 }; })()");
+  photo(mixed, 'first.png');
+  await drop(path.join(mixed, 'first.png'));
+  await new Promise((r) => setTimeout(r, 1000));
+  const estimate = await measure();
+  if (shots) fs.writeFileSync(path.join(shots, 'estimate-560x560.png'), (await win.webContents.capturePage()).toPNG());
+  await drop(path.join(mixed, 'beach.png'), others[0]);
+  await new Promise((r) => setTimeout(r, 300));
+  check(await text('#plan-note') === 'notes.txt is not a picture Just JPEG converts', 'a file left out beside a photo is named', await text('#plan-note'));
+  await drop(path.join(mixed, 'beach.png'), ...others);
+  await new Promise((r) => setTimeout(r, 500));
+  const said = await text('#plan-note');
+  check(/^notes\.txt and 3 more are not pictures Just JPEG converts$/.test(said) && said.length < 140, 'a long list is shortened', said);
+  await new Promise((r) => setTimeout(r, 1000));
+  if (shots) fs.writeFileSync(path.join(shots, 'left-out-560x560.png'), (await win.webContents.capturePage()).toPNG());
+  // The line takes the estimate's place, and nothing lies over either.
+  const reach = await measure();
+  const unhidden = (r) => r.note > 0 && r.over <= 0 && r.clear && r.button;
+  check(unhidden(reach) && unhidden(estimate), 'at the smallest window the line shows whole above the button, as the estimate does', { reach, estimate });
+  // Its pixels are the same with the button and its band taken away: nothing is painted over it.
+  const at = await js("(() => { const r = document.getElementById('plan-note').getBoundingClientRect(); return { x: Math.floor(r.x), y: Math.floor(r.y), width: Math.floor(r.width), height: Math.floor(r.height) }; })()");
+  const seen = (await win.webContents.capturePage(at)).toBitmap();
+  await js("document.querySelector('.k-action').style.visibility = 'hidden'");
+  await new Promise((r) => setTimeout(r, 500));
+  const bare560 = (await win.webContents.capturePage(at)).toBitmap();
+  await js("document.querySelector('.k-action').style.visibility = ''");
+  const dimmed = seen.reduce((n, v, i) => n + (Math.abs(v - bare560[i]) > 24 ? 1 : 0), 0);
+  check(seen.length === bare560.length && dimmed === 0, 'and nothing is painted over it', { dimmed, of: seen.length });
+  await drop(path.join(mixed, 'beach.png'));
+  await new Promise((r) => setTimeout(r, 300));
+  check(!/not pictures?/.test(await text('#plan-note')), 'photos alone clear the line', await text('#plan-note'));
+  win.setContentSize(...sizeWas);
+  await new Promise((r) => setTimeout(r, 300));
 
   // A file named on its own that is not a photo is not taken.
   await drop(path.join(holiday, 'notes.txt'));

@@ -60,7 +60,7 @@ jobs:
             # dist:mac already runs `npm run icon`; mac is the only platform with
             # iconutil, so the icns is built here or not at all.
             icon: npm run icon
-            window: node scripts/electron.cjs test/ui.test.cjs && node scripts/electron.cjs test/window.test.cjs
+            window: node scripts/kit/electron.cjs test/ui.test.cjs && node scripts/kit/electron.cjs test/window.test.cjs
           - os: ubuntu-latest
             name: linux
             build: npm run dist:linux
@@ -70,15 +70,15 @@ jobs:
             selftest: xvfb-run --auto-servernum npx electron --no-sandbox test/selftest.cjs
             # Same two reasons: no display, no setuid sandbox. Linux packs
             # build/icon.png, so it needs the raster and not the icns.
-            icon: npm run icon:svg && xvfb-run --auto-servernum npx electron --no-sandbox scripts/icons.cjs
+            icon: npm run icon:svg && xvfb-run --auto-servernum npx electron --no-sandbox scripts/kit/icons.cjs
             # Same two reasons: no display, no setuid sandbox.
-            window: xvfb-run --auto-servernum node scripts/electron.cjs --no-sandbox test/ui.test.cjs && xvfb-run --auto-servernum node scripts/electron.cjs --no-sandbox test/window.test.cjs
+            window: xvfb-run --auto-servernum node scripts/kit/electron.cjs --no-sandbox test/ui.test.cjs && xvfb-run --auto-servernum node scripts/kit/electron.cjs --no-sandbox test/window.test.cjs
           - os: windows-latest
             name: windows
             build: npm run dist:win
             # Windows packs build/icon.png, so it needs the raster and not the icns.
             icon: npm run icon:svg && npm run icon:raster
-            window: node scripts/electron.cjs test/ui.test.cjs && node scripts/electron.cjs test/window.test.cjs
+            window: node scripts/kit/electron.cjs test/ui.test.cjs && node scripts/kit/electron.cjs test/window.test.cjs
 
     runs-on: ${{ matrix.os }}
 
@@ -197,13 +197,13 @@ jobs:
         run: npm install -g npm@latest
 
       # Its one postinstall stays: it links the tool's Claude skill on a global
-      # install (scripts/link-skill.cjs). No skill, no release.
+      # install (scripts/kit/link-skill.cjs). No skill, no release.
       - name: Shape the package for npm
         run: |
           npm pkg set name=@ponderdev/justjpeg
           npm pkg delete private devDependencies
           # Read with node, not npm pkg get: npm 12 prints that without quotes.
-          test "$(node -p "require('./package.json').scripts.postinstall")" = 'node scripts/link-skill.cjs'
+          test "$(node -p "require('./package.json').scripts.postinstall")" = 'node scripts/kit/link-skill.cjs'
           node src/cli.mjs --version
           npm pack --dry-run 2>&1 | tee pack.txt
           grep -q 'agents/skills/justjpeg/SKILL.md' pack.txt

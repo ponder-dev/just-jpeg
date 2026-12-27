@@ -44,6 +44,7 @@ const CASES = [
   { file: 'pattern.bmp', format: 'jpeg', quality: 85, expect: { w: 320, h: 240 } },
   { file: 'pattern.avif', format: 'jpeg', quality: 85, expect: { w: 320, h: 240 } },
   { file: 'p3.heic', format: 'jpeg', quality: 92, expect: { icc: true } },
+  { file: 'p3.heic', format: 'png', quality: 92, expect: { icc: true } },
   { file: 's1.heic', format: 'jpeg', quality: 92, maxQuality: true, expect: { fullChroma: true } },
   { file: 'sample.dng', format: 'jpeg', quality: 92, maxQuality: true, expect: { fullChroma: true, exif: true } },
   // Unticking "keep photo details" has to genuinely strip it, GPS included.

@@ -55,6 +55,18 @@
   #run p + p { margin-top: 2px; }
 }
 
+/* The smallest window: the line above the button stays on top of the band the
+   stuck button draws, and a few pixels more keep the button off it. */
+@media (max-height: 600px) {
+  /* Linux's taller type: the settings start a little closer under the photo's row. */
+  #start.landed ~ .after-file, #start.landed .after-file { margin-top: var(--space-1); }
+  #plan-note { position: relative; z-index: 3; }
+  #side-tabs button { padding-top: 2px; padding-bottom: 2px; }
+  #panel-convert > div,
+  #panel-size > div,
+  #panel-keep > div { padding-top: 6px; padding-bottom: 6px; }
+}
+
 /* One plain panel (the tab row is hidden): the cards sit two to a row where
    their fields are short, so all four and the main button stay in the window
    at its opening size with room for Linux's larger type. */

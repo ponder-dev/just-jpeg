@@ -7,6 +7,7 @@
 
 import libheifFactory from 'libheif-js/libheif-wasm/libheif-bundle.mjs';
 import UTIF from 'utif';
+import pako from 'pako';
 import encodeMozjpeg, { init as initMozjpeg } from '@jsquash/jpeg/encode.js';
 import mozjpegWasm from '@jsquash/jpeg/codec/enc/mozjpeg_enc.wasm';
 import { render } from '../render.js';
@@ -61,9 +62,17 @@ async function heifToImageData(bytes) {
   return new ImageData(out.data, out.width, out.height);
 }
 
+// How much a zlib stream holds, as far as it goes.
+function inflatedLength(part) {
+  const inflate = new pako.Inflate();
+  inflate.push(part, true);
+  if (inflate.err) throw new Error(inflate.msg);
+  return inflate.result.length;
+}
+
 /** Plain TIFFs (scanners, exports) are not RAW, so libraw refuses them. */
 function tiffToImageData(bytes) {
-  const { image, orientation, icc } = engineDecodeTiff(UTIF, bytes);
+  const { image, orientation, icc } = engineDecodeTiff(UTIF, bytes, inflatedLength);
   return { image: new ImageData(image.data, image.width, image.height), orientation, icc };
 }
 
@@ -122,6 +131,7 @@ async function convert({ bytes, name = '', format, quality, maxDim, keepMetadata
       try {
         ({ image: decoded, orientation: tiffTurn, icc: tiffIcc } = tiffToImageData(input));
       } catch (tiffError) {
+        if (tiffError.damaged) throw tiffError;
         throw failure(t('{raw} (also tried TIFF: {tiff})'), { raw: saidOf(rawError), tiff: saidOf(tiffError) });
       }
     }

@@ -1,0 +1,5 @@
+{
+  "main": ["family", "cut-off"],
+  "page": ["segmented", "dest", "tabs", "family", "utility"],
+  "scripts": ["ensure-icon.cjs", "linux-after-pack.cjs"]
+}

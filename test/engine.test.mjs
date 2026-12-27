@@ -146,7 +146,7 @@ test('the words: one wording for every failure either side can give', () => {
   assert.equal(engine.MESSAGES.unknown, 'Not an image file we recognize');
   assert.equal(engine.labelled('a.heic', engine.MESSAGES.unknown), 'a.heic: not an image file we recognize');
   assert.equal(engine.MESSAGES.noHeif, 'No image found inside this HEIC file');
-  assert.equal(engine.MESSAGES.heifFailed, 'HEIC decode failed');
+  assert.equal(engine.MESSAGES.damaged, "Couldn't be read. It is damaged, or not a photo.");
   assert.equal(engine.MESSAGES.tiffNone, 'No image found inside this TIFF');
   assert.equal(engine.MESSAGES.tiffEmpty, 'TIFF reports a zero-sized image');
 });
@@ -238,6 +238,7 @@ test('the same results folder for every file of a folder in a run, and a new one
 test('earlier results are recognised by name, numbered too, and only beside the originals', async () => {
   const names = ['photo.heic', 'photo.jpg', 'photo 2.jpg', 'photo 2 2.jpg', 'other.jpg'].map((n) => P('/p', n));
   const d = disk(names);
+  for (const n of names.slice(1, 4)) d.markOurs(n);
   const planner = batch(names, {}, d);
   const verdicts = {};
   for (const n of names) verdicts[path.basename(n)] = await planner.plan(n, () => (n.endsWith('.heic') ? HEIC_HEAD : JPEG_HEAD));

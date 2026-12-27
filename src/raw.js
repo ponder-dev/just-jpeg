@@ -11,11 +11,15 @@
 // (the metadata still reports it). Nothing here or after it turns it again.
 
 import { t, failure } from './said.js';
+import { isDng } from './sniff.js';
 
 /** How long one decode may take before it is given up as hung. */
 export const RAW_TIMEOUT_MS = 180000;
 
 export class RawTimeout extends Error {}
+
+/** LibRaw's and its JPEG reader's words for data that is not all there. */
+const BROKEN = /data corrupted at|Unexpected end of file|Premature end of JPEG|Corrupt JPEG data(?!.*marker 0xd9)/;
 
 /**
  * Decode one RAW file.
@@ -36,8 +40,14 @@ export async function decodeRaw(bytes, { loadLibRaw, timeoutMs = RAW_TIMEOUT_MS 
       timeoutMs,
     );
   });
+  // What LibRaw finds broken it only prints, so its worker passes that on (raw-said.js).
+  let broken = false;
+  lr.worker?.addEventListener('message', (e) => { if (BROKEN.test(e.data?.said)) broken = true; });
   try {
-    return await Promise.race([timedOut, run(lr, bytes)]);
+    const out = await Promise.race([timedOut, run(lr, bytes)]);
+    // Only DNG: some makers' own files draw these from the decoder when whole.
+    if (broken && isDng(bytes)) throw failure(t('This RAW file is damaged or incomplete, so it was not converted'));
+    return out;
   } finally {
     clearTimeout(timer);
     try { lr.dispose(); } catch { /* already gone */ }

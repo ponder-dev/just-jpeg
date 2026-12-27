@@ -6,7 +6,7 @@ process.env.KIT_NO_EXTERNAL = '1';   // never the person's real browser: the kit
 // the disk is a stand-in (test/ui-preload.cjs), answered here from the
 // fixtures, with outputs written to a temporary folder.
 //
-//   npm run bundle && node scripts/electron.cjs test/ui.test.cjs
+//   npm run bundle && node scripts/kit/electron.cjs test/ui.test.cjs
 
 const { app, BrowserWindow, ipcMain } = require('electron');
 { const { shell } = require('electron'); const kitGuard = async (url) => { process.stderr.write(`test: not opening ${url}\n`); }; kitGuard.kitGuard = true; shell.openExternal = kitGuard; }
@@ -53,7 +53,7 @@ ipcMain.handle('ui:write', async (_e, { targetPath, bytes }) => {
   if (failWrites) throw new Error(`EACCES: permission denied, open '${targetPath}'`);
   fs.writeFileSync(targetPath, Buffer.from(bytes));
   written.push(targetPath);
-  return true;
+  return targetPath;   // the name it was saved under, as main answers
 });
 
 let failures = 0;

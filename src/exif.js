@@ -265,6 +265,31 @@ function itemLocation(b, iloc, wantedId) {
   return null;
 }
 
+/**
+ * The Exif item of the main picture: a file with several pictures has several,
+ * and says in `iref` ('cdsc') which picture each describes.
+ */
+function mainExifId(b, types) {
+  const ids = [...types.keys()].filter((id) => types.get(id) === 'Exif');
+  const pitm = findBox(b, 0, b.length, ['meta', 'pitm']);
+  const iref = findBox(b, 0, b.length, ['meta', 'iref']);
+  if (!pitm || !iref) return ids[0];
+  const read = (at, wide) => (wide ? u32(b, at, false) : u16(b, at, false));
+  const main = read(pitm.body + 4, b[pitm.body] > 0);
+  const wide = b[iref.body] > 0;
+  const size = wide ? 4 : 2;
+  const describes = new Map();
+  for (const box of boxes(b, iref.body + 4, iref.bodyEnd)) {
+    if (box.type !== 'cdsc') continue;
+    const count = u16(b, box.body + size, false);
+    const to = [];
+    for (let i = 0; i < count; i++) to.push(read(box.body + size + 2 + i * size, wide));
+    describes.set(read(box.body, wide), to);
+  }
+  // Never another picture's: one that says nothing comes second.
+  return ids.find((id) => (describes.get(id) || []).includes(main)) ?? ids.find((id) => !describes.has(id));
+}
+
 /** Pull the raw TIFF block out of a HEIC/HEIF/AVIF file. */
 export function exifFromHeif(bytes) {
   try {
@@ -274,8 +299,7 @@ export function exifFromHeif(bytes) {
     if (!iinf || !iloc) return null;
 
     const types = itemTypes(bytes, iinf);
-    let exifId = null;
-    for (const [id, type] of types) if (type === 'Exif') { exifId = id; break; }
+    const exifId = mainExifId(bytes, types);
     if (exifId == null) return null;
 
     const loc = itemLocation(bytes, iloc, exifId);
@@ -484,6 +508,57 @@ export function iccFromHeif(bytes) {
       return profile.subarray(0, end).slice();
     }
   } catch { /* no profile is survivable */ }
+  return null;
+}
+
+/** Whether a profile is for RGB pictures; a grey or CMYK one would not fit an RGB result. */
+export const isRgbProfile = (icc) => Boolean(icc) && String.fromCharCode(...icc.subarray(16, 20)) === 'RGB ';
+
+/** The chunks of a PNG or a WebP as [name, data]. */
+export function* chunks(b) {
+  const png = b[0] === 0x89;
+  for (let at = png ? 8 : 12; at + 8 <= b.length;) {
+    const n = u32(b, png ? at : at + 4, !png);
+    yield [String.fromCharCode(...b.subarray(png ? at + 4 : at, png ? at + 8 : at + 4)), b.subarray(at + 8, at + 8 + n)];
+    at += png ? 12 + n : 8 + n + (n & 1);
+  }
+}
+
+/**
+ * The RGB colour profile a JPEG, PNG or WebP carries, or null. A decoder gives
+ * the stored pixel values, so the profile has to travel with them. `inflate`
+ * opens a PNG's compressed one.
+ */
+export function iccFromPicture(b, inflate) {
+  try {
+    let icc = null;
+    if (b[0] === 0xff) {
+      const parts = [];
+      for (let at = 2; at + 4 <= b.length && b[at] === 0xff && b[at + 1] !== 0xda; at += 2 + u16(b, at + 2, false)) {
+        if (b[at + 1] === 0xe2 && String.fromCharCode(...b.subarray(at + 4, at + 15)) === 'ICC_PROFILE') parts[b[at + 16] - 1] = b.subarray(at + 18, at + 2 + u16(b, at + 2, false));
+      }
+      if (parts.length) icc = new Uint8Array(parts.flatMap((p) => [...p]));
+    } else {
+      for (const [name, data] of chunks(b)) {
+        if (name === 'iCCP') icc = new Uint8Array(inflate(data.subarray(data.indexOf(0) + 2)));
+        if (name === 'ICCP') icc = data;
+      }
+    }
+    return isRgbProfile(icc) ? icc : null;
+  } catch {
+    return null;   // no profile is survivable
+  }
+}
+
+/** The TIFF block a PNG (eXIf) or WebP (EXIF) carries, or null. */
+export function exifFromChunks(b) {
+  try {
+    for (const [name, data] of chunks(b)) {
+      if (name !== 'eXIf' && name !== 'EXIF') continue;
+      const at = findTiffHeader(data, 0, 8);
+      if (at >= 0) return data.subarray(at);
+    }
+  } catch { /* no details is survivable */ }
   return null;
 }
 

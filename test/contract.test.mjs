@@ -14,6 +14,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { markJpeg } from '../src/mark.js';
+
 const here = path.dirname(fileURLToPath(import.meta.url));
 const CLI = path.join(here, '..', 'src', 'cli.mjs');
 const FIX = path.join(here, 'fixtures');
@@ -82,7 +84,7 @@ test('an existing output is a skip; --dry-run writes nothing', () => {
   const d = path.join(dir, 'skips');
   fs.mkdirSync(d);
   fs.copyFileSync(path.join(FIX, 'sample.png'), path.join(d, 'one.png'));
-  fs.copyFileSync(path.join(FIX, 'plain.jpg'), path.join(d, 'one.jpg'));
+  fs.writeFileSync(path.join(d, 'one.jpg'), markJpeg(fs.readFileSync(path.join(FIX, 'plain.jpg'))));   // an earlier result
   const before = fs.readdirSync(d).sort();
   const dry = run([d, '--beside', '--dry-run', '--json']);
   assert.equal(dry.status, 0, dry.stderr);

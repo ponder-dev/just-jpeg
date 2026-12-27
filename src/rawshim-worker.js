@@ -42,6 +42,7 @@ globalThis.close = () => process.exit(0);
 
 parentPort.on('message', (data) => { queue.push(data); flush(); });
 
+if (workerData.url.endsWith('/worker.js')) await import('./raw-said.js');
 await import(workerData.url);
 loaded = true;
 flush();

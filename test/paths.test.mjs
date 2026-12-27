@@ -135,7 +135,7 @@ check('replace overwrites a file Just JPEG made when asked', () => {
     { sourcePath: '/photos/a.heic', outDir: null, format: 'jpeg', onExisting: 'overwrite' },
     fsWith('/photos/a.jpg'), 'darwin', () => false, () => true,
   );
-  assert.deepEqual(plan, { path: P('/photos', 'a.jpg'), action: 'write' });
+  assert.deepEqual(plan, { path: P('/photos', 'a.jpg'), action: 'write', replaces: true });
 });
 
 check('replace never replaces a real photo (no mark): it gets " 2"', () => {

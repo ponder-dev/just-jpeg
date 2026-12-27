@@ -34,3 +34,20 @@ export function sniff(b) {
   if (le || be) return 'raw';   // TIFF-based: DNG, CR2, NEF, ARW, ORF, RW2...
   return 'unknown';
 }
+
+/** Whether a TIFF's first directory carries the DNGVersion tag. */
+export function isDng(b) {
+  const le = b[0] === 0x49 && b[1] === 0x49;
+  if (!le && !(b[0] === 0x4d && b[1] === 0x4d)) return false;
+  const u16 = (o) => (le ? b[o] | (b[o + 1] << 8) : (b[o] << 8) | b[o + 1]);
+  const u32 = (o) => (le ? u16(o) + u16(o + 2) * 65536 : u16(o) * 65536 + u16(o + 2));
+  const ifd = u32(4);
+  if (ifd < 8 || ifd + 2 > b.length) return false;
+  const count = u16(ifd);
+  for (let i = 0; i < count; i++) {
+    const at = ifd + 2 + i * 12;
+    if (at + 2 > b.length) break;
+    if (u16(at) === 0xc612) return true;
+  }
+  return false;
+}

@@ -2,8 +2,8 @@
   "_about": {
     "language": "French",
     "machine": true,
-    "date": "2026-12-08",
-    "run": 63,
+    "date": "2026-12-26",
+    "run": 164,
     "glossary": 2,
     "note": "Machine translated, checked back by a second reading. Corrections welcome."
   },
@@ -40,6 +40,9 @@
     "other": "{n} ignorées"
   },
   "{name} is already there": "{name} existe déjà",
+  "{names} and {n} more are not pictures Just JPEG converts": "{names} et {n} de plus ne sont pas des images convertibles",
+  "{names} are not pictures Just JPEG converts": "{names} ne sont pas des images que Just JPEG peut convertir",
+  "{names} is not a picture Just JPEG converts": "{names} n'est pas une image que Just JPEG peut convertir",
   "{raw} (also tried TIFF: {tiff})": "{raw} (essai en TIFF également : {tiff})",
   "{saved}. {hint}": "{saved}. {hint}",
   "{size} of {format} in {time}": "{size} de {format} en {time}",
@@ -63,7 +66,6 @@
   "Drop your photos or a folder here": "Déposez vos photos ou un dossier ici",
   "Each one is saved beside its original.": "Chaque photo est enregistrée à côté de son original.",
   "Finishing the ones under way": "Finalisation des conversions en cours",
-  "HEIC decode failed": "Échec du décodage HEIC",
   "HEIC reports a zero-sized image": "Le fichier HEIC indique une image de taille nulle",
   "HEIC, HEIF, DNG and camera RAW, plus JPEG, PNG, TIFF and WebP": "HEIC, HEIF, DNG et RAW d'appareil photo, ainsi que JPEG, PNG, TIFF et WebP",
   "Higher keeps more detail and makes bigger files.": "Plus haut : plus de détails, fichiers plus lourds.",

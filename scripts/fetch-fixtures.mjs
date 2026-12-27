@@ -109,6 +109,23 @@ async function makeTiff(from, target) {
   console.log(`  made    sample.tiff  ${(out.length / 1024).toFixed(0)}KB  ${w}x${h}, from pattern.bmp`);
 }
 
+// A busy server (429 or 5xx) or a dropped connection gets four more tries,
+// 2, 4, 8 and 16 seconds apart. Any other refusal is final.
+async function download(url) {
+  for (let tries = 1; ; tries++) {
+    let final = false;
+    try {
+      const response = await fetch(url, { redirect: 'follow' });
+      if (response.ok) return Buffer.from(await response.arrayBuffer());
+      final = response.status !== 429 && response.status < 500;
+      throw new Error(`HTTP ${response.status}`);
+    } catch (err) {
+      if (final || tries === 5) throw err;
+      await new Promise((done) => setTimeout(done, 1000 * 2 ** tries));
+    }
+  }
+}
+
 for (const fixture of FIXTURES) {
   const target = path.join(dir, fixture.file);
   try {
@@ -118,9 +135,7 @@ for (const fixture of FIXTURES) {
   } catch { /* not there yet, go and get it */ }
 
   try {
-    const response = await fetch(fixture.url, { redirect: 'follow' });
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    const bytes = Buffer.from(await response.arrayBuffer());
+    const bytes = await download(fixture.url);
     if (bytes.length < 1024) throw new Error('suspiciously small');
     if (fixture.sha256 && crypto.createHash('sha256').update(bytes).digest('hex') !== fixture.sha256) {
       throw new Error('the download does not match its sha256, so it was not kept');

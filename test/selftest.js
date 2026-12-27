@@ -199,6 +199,13 @@ function isPng(b) { return b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[
         if (sampling !== '1x1') problems.push(`chroma is ${sampling}, expected 1x1 (4:4:4)`);
       }
 
+      // Wide colour flattens without its profile.
+      if (c.expect.icc) {
+        const name = c.format === 'png' ? 'iCCP' : 'ICC_PROFILE';
+        if (!new TextDecoder('latin1').decode(out).includes(name)) problems.push('no colour profile');
+        else await createImageBitmap(new Blob([out])).catch(() => problems.push('the browser cannot open it with its profile'));
+      }
+
       // The claim on the website is that this removes it, so prove it does.
       if (c.expect.noExif) {
         const tiff = extractExif(out);

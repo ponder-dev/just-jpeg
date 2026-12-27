@@ -143,11 +143,25 @@ async function addPaths(paths) {
       const note = $('plan-note');
       note.textContent = tn(replaced, 'Replaced the {n} photo from before. {estimate}', 'Replaced the {n} photos from before. {estimate}', { estimate: note.textContent }).trim();
     }
+    // Files left out are said in the same place, which has room for them in the smallest window.
+    const left = leftOutText(window.ponder.leftOut ? await window.ponder.leftOut(paths) : []);
+    if (left) $('plan-note').textContent = left;
   } finally {
     choose.disabled = false;
     if (folder) folder.disabled = false;
     choose.textContent = CHOOSE_LABEL;
   }
+}
+
+// The files handed in beside photos that are not photos, by name. A long list,
+// and a long name, are cut short so it stays on a line or two.
+function leftOutText(names) {
+  if (!names.length) return '';
+  const short = (n) => (n.length > 24 ? `${n.slice(0, 12)}...${n.slice(-9)}` : n);
+  const all = names.map(short).join(', ');
+  if (names.length === 1) return t('{names} is not a picture Just JPEG converts', { names: all });
+  if (all.length <= 34) return t('{names} are not pictures Just JPEG converts', { names: all });
+  return t('{names} and {n} more are not pictures Just JPEG converts', { names: short(names[0]), n: Kit.num(names.length - 1) });
 }
 
 async function pickAndAdd() {
@@ -417,9 +431,11 @@ async function convertAll() {
       throw failure(err.said ? say(err.said) : plainError(err), 'read');
     }
 
+    let wrote;
     try {
-      await window.ponder.write({
+      wrote = await window.ponder.write({
         targetPath: plan.path,
+        replaces: plan.replaces,
         bytes: out.bytes,
         sourcePath: file.path,
         keepDate: settings.keepDate,
@@ -430,11 +446,12 @@ async function convertAll() {
     }
 
     results.converted++;
-    results.outputs.push(plan.path);
+    results.outputs.push(wrote);
     if (plan.folder) results.folders.add(plan.folder); else results.besideCount++;
     results.bytesOut += out.bytes.byteLength;
-    if (!results.firstOutput) results.firstOutput = plan.path;
-    return { skipped: false };
+    if (!results.firstOutput) results.firstOutput = wrote;
+    // Not the name planned: the row says the one it was saved under.
+    return { skipped: false, renamed: wrote === plan.path ? '' : wrote.split(/[\\/]/).pop() };
   }
 
   // Each worker pulls the next file as soon as it frees up, so one slow photo
@@ -452,7 +469,7 @@ async function convertAll() {
           results.skipped++;
           marks[index] = { state: 'skipped', note: r.note };
         } else {
-          marks[index] = r.copied ? { state: 'done', note: t('Already {format}, copied as it is', { format: formatName(settings.format) }) } : { state: 'done' };
+          marks[index] = r.copied ? { state: 'done', note: t('Already {format}, copied as it is', { format: formatName(settings.format) }) } : { state: 'done', note: r.renamed };
         }
       } catch (err) {
         results.failed++;
@@ -467,6 +484,7 @@ async function convertAll() {
   try {
     await window.ponder.startRun(files.map((f) => f.path), {
       format: settings.format, onExisting: settings.onExisting, outDir: settings.outDir, beside: settings.beside,
+      maxDim: settings.maxDim, keepMetadata: settings.keepMetadata,
     });
     for (let i = 0; i < poolSize(); i++) workers.push(createWorker());
     await Promise.all(workers.map(pump));

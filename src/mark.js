@@ -77,6 +77,44 @@ export function markPng(png) {
   return out;
 }
 
+/**
+ * A PNG with the colour profile as an iCCP chunk after IHDR, in place of what
+ * the encoder said about colour. Stored, not compressed: this file runs where
+ * there is no zlib, and a profile is small.
+ */
+export function profilePng(png, icc) {
+  const zlib = [0x78, 0x01];
+  for (let at = 0; at < icc.length; at += 0xffff) {
+    const part = icc.subarray(at, at + 0xffff);
+    zlib.push(at + 0xffff >= icc.length ? 1 : 0, part.length & 0xff, part.length >> 8, ~part.length & 0xff, (~part.length >> 8) & 0xff);
+    for (const v of part) zlib.push(v);
+  }
+  let a = 1;
+  let b = 0;
+  for (const v of icc) { a = (a + v) % 65521; b = (b + a) % 65521; }
+  zlib.push(b >> 8, b & 0xff, a >> 8, a & 0xff);
+  const data = [...new TextEncoder().encode('icc\0\0'), ...zlib];
+  const chunk = new Uint8Array(12 + data.length);
+  const view = new DataView(chunk.buffer);
+  view.setUint32(0, data.length);
+  chunk.set([0x69, 0x43, 0x43, 0x50], 4);           // "iCCP"
+  chunk.set(data, 8);
+  view.setUint32(8 + data.length, crc32(chunk.subarray(4, 8 + data.length)));
+
+  const parts = [png.subarray(0, 8 + 25)];
+  parts.push(chunk);
+  for (let at = 8 + 25; at + 12 <= png.length;) {
+    const next = at + 12 + new DataView(png.buffer, png.byteOffset + at, 4).getUint32(0);
+    const type = String.fromCharCode(...png.subarray(at + 4, at + 8));
+    if (!['iCCP', 'sRGB', 'gAMA', 'cHRM'].includes(type)) parts.push(png.subarray(at, next));
+    at = next;
+  }
+  const out = new Uint8Array(parts.reduce((sum, p) => sum + p.length, 0));
+  let at = 0;
+  for (const p of parts) { out.set(p, at); at += p.length; }
+  return out;
+}
+
 export function markFor(format, bytes) {
   return format === 'png' ? markPng(bytes) : markJpeg(bytes);
 }

@@ -106,9 +106,9 @@ pick up at all.
 - A file that looks like an earlier result is skipped with
   `reason: earlier-output` (and `from`): a file in the output format beside a
   photo of the same name in another format (`photo.jpg` by `photo.heic`), or
-  that name with ` 2`, ` 3` after it, when saving beside the originals. It goes
-  by name alone, so a real edited `IMG_0001.JPG` kept beside `IMG_0001.HEIC` is
-  skipped too (exit 0, a line on stderr): name it on its own to convert it.
+  that name with ` 2`, ` 3` after it, when saving beside the originals, and only
+  when it carries Just JPEG's mark: a photo of yours with such a name is
+  converted.
 - JPEG has no see-through: transparent areas of a PNG, WebP or TIFF turn
   white, in the app and here. `-f png` keeps them. A TIFF's own orientation and
   colour profile are applied and carried across, and the size in carried-over
@@ -331,7 +331,7 @@ The two versions share your settings. A newer version's settings are kept when t
 
 ## Licence
 
-Built with kit 1.5.0, the parts every Just tool shares (the start screen, the
+Built with kit 1.9.0, the parts every Just tool shares (the start screen, the
 run, the footer, the folder intake), from PonderDev's tools workshop. The app's
 licences page and `justjpeg --describe` (`"kit"`) say the same.
 

@@ -1,7 +1,7 @@
 {
   "name": "justjpeg",
   "productName": "Just JPEG",
-  "version": "1.5.3",
+  "version": "1.5.4",
   "description": "Convert Apple HEIC photos and camera RAW files to JPEG or PNG, thousands at a time.",
   "author": {
     "name": "PonderDev",
@@ -29,24 +29,27 @@
     "THIRD-PARTY-NOTICES.md",
     "licenses/**/*",
     "agents/**/*",
-    "scripts/link-skill.cjs"
+    "scripts/kit/link-skill.cjs"
   ],
   "scripts": {
     "bundle": "node scripts/bundle.mjs",
-    "start": "npm run bundle && node scripts/electron.cjs .",
+    "start": "npm run bundle && node scripts/kit/electron.cjs .",
     "icon": "npm run icon:svg && npm run icon:raster && npm run icon:icns",
     "icon:png": "npm run icon:svg && npm run icon:raster",
-    "icon:ensure": "node scripts/ensure-icon.cjs",
+    "icon:ensure": "node scripts/kit/ensure-icon.cjs",
     "icon:svg": "node scripts/make-icon.mjs",
-    "icon:raster": "node scripts/electron.cjs scripts/icons.cjs",
-    "icon:icns": "./scripts/make-icns.sh",
+    "icon:raster": "node scripts/kit/electron.cjs scripts/kit/icons.cjs",
+    "icon:icns": "./scripts/kit/make-icns.sh",
     "dist:mac": "npm run icon && npm run bundle && electron-builder --mac",
     "dist:win": "npm run icon:ensure && npm run bundle && electron-builder --win",
     "dist": "npm run icon && npm run bundle && electron-builder --mac --win",
     "test": "node test/paths.test.mjs && node test/show.test.mjs && node test/pixels.test.mjs && node test/engine.test.mjs && node test/tiff.test.mjs && node test/licences.test.mjs && node test/cli.test.mjs && node test/raw.test.mjs && node test/contract.test.mjs && node test/skill.test.cjs && node test/words.test.mjs && node test/linux-launcher.test.cjs && node test/workflow.test.cjs",
-    "test:window": "npm run bundle && node scripts/electron.cjs test/selftest.cjs && node scripts/electron.cjs test/ui.test.cjs && node scripts/electron.cjs test/window.test.cjs",
+    "test:window": "npm run bundle && node scripts/kit/electron.cjs test/selftest.cjs && node scripts/kit/electron.cjs test/ui.test.cjs && node scripts/kit/electron.cjs test/window.test.cjs",
     "dist:linux": "npm run icon:ensure && npm run bundle && electron-builder --linux",
-    "postinstall": "node scripts/link-skill.cjs"
+    "postinstall": "node scripts/kit/link-skill.cjs"
+  },
+  "overrides": {
+    "@electron-internal/extract-zip": "1.0.5"
   },
   "devDependencies": {
     "electron": "43.8.13",

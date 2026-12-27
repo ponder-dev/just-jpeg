@@ -151,6 +151,10 @@ for (const entry of await fs.readdir(librawSrc)) {
   if (entry.endsWith('.map') || entry.endsWith('.d.ts')) continue;
   await fs.copyFile(path.join(librawSrc, entry), path.join(librawOut, entry));
 }
+// Its worker also hands on what it prints about a file (src/raw-said.js).
+await fs.copyFile(path.join(root, 'src/raw-said.js'), path.join(librawOut, 'said.js'));
+const rawWorker = path.join(librawOut, 'worker.js');
+await fs.writeFile(rawWorker, `import './said.js';\n${await fs.readFile(rawWorker, 'utf8')}`);
 
 // Report what we produced, since installer size is worth keeping an eye on.
 async function measure(dir) {

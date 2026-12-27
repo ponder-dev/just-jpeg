@@ -80,9 +80,8 @@ A `skip` line has a `reason`:
   left alone (`from` names the photo it seems to come from). That means a file
   in the output format beside a photo of the same name in another format
   (`photo.jpg` by `photo.heic`), or that name with ` 2`, ` 3` after it. It only
-  applies when saving beside the originals. A real edited `IMG_0001.JPG` kept
-  next to `IMG_0001.HEIC` looks the same and is skipped too, with exit 0 and a
-  line on stderr: if the user wants it converted, name it on its own.
+  applies when saving beside the originals, and only to a picture carrying Just
+  JPEG's mark: a photo of the user's with such a name is converted.
 - `original`: the result would land on the original itself (a JPEG to JPEG
   with `--overwrite`), so it was left alone.
 - `output-exists`: the name is taken.

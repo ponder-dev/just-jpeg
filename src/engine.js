@@ -17,11 +17,11 @@
 // pathRules); what needs a decoder library is handed that library (decodeHeif,
 // decodeTiff). Tested by test/engine.test.mjs.
 
-import { sniff } from './sniff.js';
-import { markFor } from './mark.js';
+import { sniff, isDng } from './sniff.js';
+import { markFor, profilePng } from './mark.js';
 import { t, fill, failure } from './said.js';
 import {
-  extractExif, readOrientation, setOrientation, setPixelSize, tiffPageInfo, finalizeJpeg, heifHasTransform, iccFromHeif,
+  extractExif, readOrientation, setOrientation, setPixelSize, tiffPageInfo, finalizeJpeg, heifHasTransform, iccFromHeif, isRgbProfile, exifFromChunks,
 } from './exif.js';
 
 export { sniff, extractExif };
@@ -84,20 +84,9 @@ export function isCameraRaw(bytes, name = '') {
   const le = b[0] === 0x49 && b[1] === 0x49;
   const be = b[0] === 0x4d && b[1] === 0x4d;
   if (!le && !be) return true;                                         // CR3, RAF: not TIFF at all
-  const u16 = (o) => (le ? b[o] | (b[o + 1] << 8) : (b[o] << 8) | b[o + 1]);
-  const u32 = (o) => (le ? (b[o] | (b[o + 1] << 8) | (b[o + 2] << 16) | (b[o + 3] << 24)) >>> 0
-    : ((b[o] << 24) | (b[o + 1] << 16) | (b[o + 2] << 8) | b[o + 3]) >>> 0);
-  if (u16(2) !== 42) return true;                                      // ORF (RO, RS), RW2 (0x55)
+  if ((le ? b[2] | (b[3] << 8) : (b[2] << 8) | b[3]) !== 42) return true; // ORF (RO, RS), RW2 (0x55)
   if (b[8] === 0x43 && b[9] === 0x52) return true;                     // CR2
-  const ifd = u32(4);
-  if (ifd < 8 || ifd + 2 > b.length) return false;
-  const count = u16(ifd);
-  for (let i = 0; i < count; i++) {
-    const at = ifd + 2 + i * 12;
-    if (at + 2 > b.length) break;
-    if (u16(at) === 0xc612) return true;                               // DNGVersion
-  }
-  return false;
+  return isDng(b);
 }
 
 /* --- the words ---------------------------------------------------------- */
@@ -128,7 +117,7 @@ export const MESSAGES = {
   unknown: t('Not an image file we recognize'),
   noHeif: t('No image found inside this HEIC file'),
   heifEmpty: t('HEIC reports a zero-sized image'),
-  heifFailed: t('HEIC decode failed'),
+  damaged: t("Couldn't be read. It is damaged, or not a photo."),
   tiffNone: t('No image found inside this TIFF'),
   tiffEmpty: t('TIFF reports a zero-sized image'),
   rawDamaged: t('This RAW file is damaged or incomplete, so it was not converted'),
@@ -139,21 +128,25 @@ export function labelled(label, message) {
   return `${label}: ${message.charAt(0).toLowerCase()}${message.slice(1)}`;
 }
 
+/** A picture its decoder cannot get through. */
+const damaged = () => Object.assign(failure(MESSAGES.damaged), { damaged: true });
+
 /* --- decoding, with the library each side brings ------------------------ */
 
-/** The first picture in a HEIC, as { width, height, data } RGBA. `lib` is libheif-js. */
+/** The main picture of a HEIC (the one the file names as such), as { width, height, data } RGBA. `lib` is libheif-js. */
 export async function decodeHeif(lib, bytes) {
   const images = new lib.HeifDecoder().decode(bytes);
   if (!images || !images.length) throw failure(MESSAGES.noHeif);
 
-  const img = images[0];
+  // A file may hold several; the list's first is not always the main one.
+  const img = images.find((i) => lib.heif_image_handle_is_primary_image && lib.heif_image_handle_is_primary_image(i.handle)) || images[0];
   const width = img.get_width();
   const height = img.get_height();
   if (!width || !height) throw failure(MESSAGES.heifEmpty);
 
   const out = { width, height, data: new Uint8ClampedArray(width * height * 4) };
   await new Promise((resolve, reject) => {
-    img.display(out, (result) => (result ? resolve(result) : reject(failure(MESSAGES.heifFailed))));
+    img.display(out, (result) => (result ? resolve(result) : reject(damaged())));
   });
   // Some builds hold native memory until told otherwise.
   try { img.free && img.free(); } catch { /* not fatal */ }
@@ -166,17 +159,61 @@ export async function decodeHeif(lib, bytes) {
  * tags how it is turned and what colours it holds; decoding does neither for
  * us. `UTIF` is the utif library.
  */
-export function decodeTiff(UTIF, bytes) {
-  const ifds = UTIF.decode(bytes);
+export function decodeTiff(UTIF, bytes, inflatedLength) {
+  let ifds;
+  try {
+    ifds = UTIF.decode(bytes);
+  } catch {
+    throw damaged();
+  }
   if (!ifds || !ifds.length) throw failure(MESSAGES.tiffNone);
   const page = ifds[0];
-  UTIF.decodeImage(bytes, page, ifds);
-  const rgba = UTIF.toRGBA8(page);
+  // Floating-point and 32-bit samples: the library would give noise.
+  if ((page.t339 && page.t339[0] === 3) || (page.t258 && page.t258[0] > 16)) throw damaged();
+  if (inflatedLength && tiffDataShort(page, bytes, inflatedLength)) throw damaged();
+  let rgba;
+  const unpack = UTIF.decode._decompress;
+  // The library unpacks a tile as if it were as wide as the page, which gives
+  // noise, so it is told the tile's own size. A JPEG inside carries its own.
+  if (page.t322 && ![6, 7].includes(page.t259 && page.t259[0])) {
+    UTIF.decode._decompress = (img, ...rest) => unpack({ ...img, width: page.t322[0], t278: page.t323 }, ...rest);
+  }
+  try {
+    UTIF.decodeImage(bytes, page, ifds);
+    rgba = UTIF.toRGBA8(page);
+  } catch {
+    throw damaged();
+  } finally {
+    UTIF.decode._decompress = unpack;
+  }
   if (!page.width || !page.height) throw failure(MESSAGES.tiffEmpty);
   return {
     image: { data: new Uint8ClampedArray(rgba.buffer, rgba.byteOffset, rgba.length), width: page.width, height: page.height },
     ...tiffPageInfo(page),
   };
+}
+
+/**
+ * Whether a deflate-packed page holds less than it says: the TIFF reader
+ * carries on without a word and leaves noise or black. `inflatedLength(part)`
+ * is how many bytes a zlib stream gives, and throws on a broken one.
+ */
+function tiffDataShort(page, bytes, inflatedLength) {
+  const one = (tag, other) => (page[tag] ? page[tag][0] : other);
+  if (one('t259') !== 8 || one('t262') === 6) return false;
+  const width = one('t256');
+  const height = one('t257');
+  const bits = one('t258', 1) * (one('t284') === 2 ? 1 : one('t277', 1));
+  const tiled = Boolean(page.t322);
+  const rows = Math.min(one('t278', height), height);
+  const strips = Math.ceil(height / rows);
+  const where = page.t324 || page.t273;
+  const long = page.t325 || page.t279;
+  return Array.from(where).some((at, i) => {
+    const needs = tiled ? Math.ceil((one('t322') * bits) / 8) * one('t323')
+      : Math.ceil((width * bits) / 8) * Math.min(rows, height - (i % strips) * rows);
+    try { return inflatedLength(bytes.subarray(at, at + long[i])) < needs; } catch { return true; }
+  });
 }
 
 /* --- turning, size, what travels ---------------------------------------- */
@@ -198,11 +235,49 @@ export function swapsAxes(orientation) {
  * Rotating twice would tip the photo on its side.
  */
 export function orientationFor({ kind, backend, tiff = null, bytes = null, heifTransform = bytes ? heifHasTransform(bytes) : false, tiffTurn = 1 }) {
+  // The browser turns a tagged JPEG or PNG itself, never a WebP.
+  if (kind === 'native' && bytes && String.fromCharCode(...bytes.subarray(8, 12)) === 'WEBP') return readOrientation(exifFromChunks(bytes));
   let orientation = 1;
   if (kind === 'heif' && !heifTransform) orientation = tiff ? readOrientation(tiff) : 1;
   if (kind === 'native' && backend === 'cli') orientation = tiff ? readOrientation(tiff) : 1;
   if (tiffTurn !== 1) orientation = tiffTurn;
   return orientation;
+}
+
+/** The longer side of a JPEG or PNG as its header says, 0 when it says none. */
+export function longEdge(b) {
+  const u16 = (o) => (b[o] << 8) | b[o + 1];
+  if (b[0] === 0x89) return Math.max(u16(16) * 65536 + u16(18), u16(20) * 65536 + u16(22)) || 0;
+  for (let at = 2; at + 9 <= b.length && b[at] === 0xff; at += 2 + u16(at + 2)) {
+    if (b[at + 1] >= 0xc0 && b[at + 1] <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(b[at + 1])) return Math.max(u16(at + 5), u16(at + 7));
+  }
+  return 0;
+}
+
+/**
+ * Whether two decoded pictures ({ width, height, data }) show the same thing,
+ * whatever size and quality each was saved at. Nothing in a result says which
+ * photo it came from, so replacing goes by what it shows.
+ */
+export function samePicture(a, b) {
+  if (Math.abs(a.width * b.height - b.width * a.height) > Math.max(a.width, a.height) + Math.max(b.width, b.height)) return false;
+  // Cells of at least a few pixels: smaller ones differ by the resizing alone.
+  const n = Math.max(1, Math.min(32, Math.floor(Math.min(a.width, a.height, b.width, b.height) / 4)));
+  const cells = ({ width, height, data }) => {
+    const sum = new Array(n * n * 3).fill(0);
+    const count = new Array(n * n).fill(0);
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const cell = Math.floor((y * n) / height) * n + Math.floor((x * n) / width);
+        count[cell]++;
+        for (let c = 0; c < 3; c++) sum[cell * 3 + c] += data[(y * width + x) * 4 + c];
+      }
+    }
+    return sum.map((v, i) => v / count[Math.floor(i / 3)]);
+  };
+  const other = cells(b);
+  const apart = cells(a).map((v, i) => Math.abs(v - other[i]));
+  return apart.reduce((s, v) => s + v, 0) / apart.length < 4 && apart.every((v) => v < 32);
 }
 
 /** The factor a picture is shrunk by once turned so its long edge is at most `maxDim` (0 keeps it); never above 1. */
@@ -243,8 +318,8 @@ export function profileFor({ kind, bytes, tiffIcc = null }) {
 
 /**
  * The finished file: for JPEG, photo details (the EXIF with the turn set to
- * "already upright" and the new pixel size) when kept, and the colour profile;
- * then Just JPEG's mark on every picture. PNG carries no EXIF.
+ * "already upright" and the new pixel size) when kept; the colour profile in
+ * either format; then Just JPEG's mark on every picture. PNG carries no EXIF.
  */
 export function finishOutput({ format, bytes, tiff, icc, keepMetadata, width, height }) {
   let out = bytes;
@@ -253,6 +328,8 @@ export function finishOutput({ format, bytes, tiff, icc, keepMetadata, width, he
       exif: keepMetadata && tiff ? setPixelSize(setOrientation(tiff, 1), width, height) : null,
       icc,
     });
+  } else if (isRgbProfile(icc)) {
+    out = profilePng(out, icc);
   }
   return markFor(format, out);
 }
@@ -333,7 +410,7 @@ export function pathRules(path, defaultPlatform = 'linux') {
     if (onExisting === 'skip') return { path: target, action: 'skip', reason: 'exists' };
     if (onExisting === 'rename' || taken(target)) return { path: uniquePath(target, busy), action: 'write' };
     if (onExisting === 'overwrite' && !ours(target)) return { path: uniquePath(target, busy), action: 'write' };
-    return { path: target, action: 'write' };   // overwrite our own earlier file, as asked
+    return { path: target, action: 'write', replaces: true };   // overwrite our own earlier file, as asked
   }
 
   return { pathKey, isSameFile, outputPathFor, isInOutputFormat, uniquePath, planOutput };
@@ -344,13 +421,14 @@ export function pathRules(path, defaultPlatform = 'linux') {
  *
  *   files     [{ path, from }]: every original in the run; `from` is the folder
  *             it was found in (null for a file named on its own)
- *   settings  { format, onExisting, outDir, beside }
+ *   settings  { format, onExisting, outDir, beside, size, keepMetadata }
  *   kit       the kit's { resultsFolder, resultDir }
  *   exists / ours   the disk, passed in
  *
  * plan(file, readHead) answers, for one file, { action: 'write' | 'skip', path,
  * folder, copy, reason, from, unreadable }. `readHead()` gives the file's first
- * bytes (or a promise of them), asked for only when the answer needs them.
+ * bytes (or a promise of them), asked for only when the answer needs them;
+ * `readHead(true)` the whole file.
  *
  * Decided here, once:
  *  - a chosen folder wins and mirrors a folder's subfolders; otherwise a
@@ -358,16 +436,17 @@ export function pathRules(path, defaultPlatform = 'linux') {
  *    folder per run; or beside the original (--beside, or a file on its own)
  *  - a photo that looks like this tool's own earlier result (photo.jpg beside
  *    photo.heic, or photo 2.jpg, photo 2 2.jpg) is left alone, but only where
- *    results land beside the originals. A name rule, so an edited IMG_0001.JPG
- *    kept beside IMG_0001.HEIC is taken for a result too: name it on its own
+ *    results land beside the originals. Only a picture carrying our mark: a real photo
+ *    with such a name is converted
  *  - the originals of the run and every name already claimed are never replaced
- *  - in a results folder a photo already in the output format is copied in
+ *  - in a results folder a photo already in the output format is copied in,
+ *    unless its details are to be dropped or it is over the size asked for
  *  - a skipped file that is no image at all is flagged unreadable
  */
 export function createBatchPlanner({ path, platform, files, settings, kit, exists, ours = () => false }) {
   const rules = pathRules(path, platform);
   const { pathKey } = rules;
-  const { format, onExisting, outDir, beside } = settings;
+  const { format, onExisting, outDir, beside, size = 0, keepMetadata = true } = settings;
 
   const fromOf = new Map(files.map((f) => [pathKey(f.path), f.from || null]));
   // Paths this run must not replace: every original in it, and every output
@@ -391,7 +470,8 @@ export function createBatchPlanner({ path, platform, files, settings, kit, exist
       // time, so a copy of a copy is found too.
       let key = stem(f);
       while (!sources.has(key) && /^.* \d+$/.test(key)) key = key.replace(/ \d+$/, '');
-      if (sources.has(key)) map.set(pathKey(f), sources.get(key));
+      // The name alone is not enough: a result also carries our mark.
+      if (sources.has(key) && ours(f)) map.set(pathKey(f), sources.get(key));
     }
     return map;
   }
@@ -429,14 +509,32 @@ export function createBatchPlanner({ path, platform, files, settings, kit, exist
     result.unreadable = false;
     // In a results folder a photo already in the output format is copied in as
     // it is; beside the original it is left alone, as ever.
-    if (result.action === 'write' && where.folder && rules.isInOutputFormat(file, format, await readHead())) result.copy = true;
+    // A copy keeps everything, so not when details or size are to go.
+    if (result.action === 'write' && where.folder && keepMetadata && rules.isInOutputFormat(file, format, await readHead())) {
+      const edge = size ? longEdge(await readHead(true)) : 0;
+      result.copy = !size || (edge > 0 && edge <= size);
+    }
     // A skipped file is never decoded, so a damaged one (or a .jpg that isn't
     // an image at all) would read as a plain skip. Its first bytes say so.
     if (result.action === 'skip') result.unreadable = sniff((await readHead()) || new Uint8Array(0)) === 'unknown';
     return result;
   }
 
-  return { plan, resultsFolders, rules };
+  // The name for a result that turned out not to show what the file planned for
+  // replacing shows: the first "name 2" that is free, or holds this very picture.
+  async function another(target, same) {
+    const ext = path.extname(target);
+    const stem = path.join(path.dirname(target), path.basename(target, ext));
+    for (let n = 2; n < 10000; n++) {
+      const to = `${stem} ${n}${ext}`;
+      if (taken.has(pathKey(to)) || (exists(to) && !(ours(to) && await same(to)))) continue;
+      taken.add(pathKey(to));
+      return to;
+    }
+    throw new Error(engineWords.t('Too many files with this name already exist'));
+  }
+
+  return { plan, another, resultsFolders, rules };
 }
 
 /* --- saying a skip ------------------------------------------------------- */

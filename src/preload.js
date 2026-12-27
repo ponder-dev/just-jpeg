@@ -18,6 +18,7 @@ contextBridge.exposeInMainWorld('ponder', {
   pickOutput: () => ipcRenderer.invoke('dialog:pickOutput'),
 
   scan: (paths) => ipcRenderer.invoke('fs:scan', paths),
+  leftOut: (paths) => ipcRenderer.invoke('fs:leftOut', paths),
   read: (filePath) => ipcRenderer.invoke('fs:read', filePath),
   startRun: (sourcePaths, settings) => ipcRenderer.invoke('fs:startRun', sourcePaths, settings),
   plan: (options) => ipcRenderer.invoke('fs:plan', options),
